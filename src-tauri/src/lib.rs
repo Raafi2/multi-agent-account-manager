@@ -798,7 +798,7 @@ pub fn run() {
         let main_window = tauri::window::WindowBuilder::new(app, "main")
           .title(APP_TITLE)
           .inner_size(1240.0, 800.0)
-          .min_inner_size(760.0, 520.0)
+          .min_inner_size(480.0, 380.0)
           .build()?;
 
         let manager_builder =

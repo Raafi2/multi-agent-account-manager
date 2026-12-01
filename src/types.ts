@@ -98,7 +98,7 @@ export interface GroupMemberRole {
   role: string;
 }
 
-export type GroupWorkflowMode = "parallel" | "review" | "a2a_relay";
+export type GroupWorkflowMode = "parallel" | "review" | "a2a_relay" | "group_discussion";
 
 export interface GroupThreadBinding {
   member: AccountKey;

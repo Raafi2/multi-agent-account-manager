@@ -204,6 +204,7 @@ pub enum GroupWorkflowMode {
   Parallel,
   Review,
   A2aRelay,
+  GroupDiscussion,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

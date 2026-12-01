@@ -48,7 +48,7 @@ const AUTO_ROUTE_COOLDOWN_MS: u64 = 120_000;
 #[cfg(desktop)]
 const LEFT_PANE_WIDTH: f64 = 380.0;
 #[cfg(desktop)]
-const MAX_WARM_DESKTOP_VIEWS: usize = 10;
+const MAX_WARM_DESKTOP_VIEWS: usize = 20;
 #[cfg(desktop)]
 const GROUP_MAX_CONCURRENT_WORKERS: usize = 6;
 #[cfg(desktop)]
@@ -3072,6 +3072,7 @@ fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> String {
         const el = allNodes[i];
         const rawT = getNodeText(el);
         if (!rawT) continue;
+        if (job.lastBaselineEl && job.lastBaselineEl.isConnected && !isAfterLastBaseline(el)) continue;
         if (isBaselineNode(el) && (!hasNewUserTurn || isOldBaselineText(rawT))) continue;
         if (matchesPromptSig(rawT) || (hasNewMarker && !isBaselineNode(el) && rawT.includes(endMarker))) {
           userIdx = i;
@@ -3089,6 +3090,7 @@ fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> String {
           if (!p || isExcluded(p)) continue;
           const v = (tNode.nodeValue || '').trim();
           if (!v) continue;
+          if (job.lastBaselineEl && job.lastBaselineEl.isConnected && !isAfterLastBaseline(p)) continue;
           if (isBaselineNode(p) && (!hasNewUserTurn || isOldBaselineText(v))) continue;
           if (matchesPromptSig(v) || (hasNewMarker && !isBaselineNode(p) && v.includes(endMarker))) {
             userAnchorEl = p;
@@ -3264,7 +3266,7 @@ fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> String {
         }
       }
 
-      if (!candidateText) {
+      if (!candidateText && (hasNewUserTurn || netGenerating || (now - (job.startedAt || now)) >= 3500)) {
         for (let i = poolNet.length - 1; i >= 0; i--) {
           const nt = cleanChrome((poolNet[i].text || '').trim());
           if (nt && !isSameAsPrompt(nt) && !isOldBaselineText(nt)) {
@@ -6007,7 +6009,7 @@ impl SessionManager {
     }
 
     #[cfg(desktop)]
-    let (global_shortcut_active, global_shortcut_error) = {
+    let (effective_shortcut, global_shortcut_active, global_shortcut_error) = {
       let (old_shortcut, old_active) = {
         let locked = self.inner.lock().await;
         (
@@ -6015,21 +6017,27 @@ impl SessionManager {
           locked.global_shortcut_active,
         )
       };
-      match Self::apply_global_shortcut_on(app, &shortcut).await {
-        Ok(active) => (active, None),
-        Err(err) => {
-          if old_active && !old_shortcut.trim().is_empty() {
-            let _ = Self::apply_global_shortcut_on(app, &old_shortcut).await;
+      if shortcut == old_shortcut && (shortcut.is_empty() || old_active) {
+        (shortcut.clone(), old_active, None)
+      } else {
+        match Self::apply_global_shortcut_on(app, &shortcut).await {
+          Ok(active) => (shortcut.clone(), active, None),
+          Err(err) => {
+            let restored = if old_active && !old_shortcut.trim().is_empty() {
+              Self::apply_global_shortcut_on(app, &old_shortcut).await.unwrap_or(false)
+            } else {
+              false
+            };
+            (old_shortcut, restored, Some(err))
           }
-          return Err(err);
         }
       }
     };
 
     #[cfg(not(desktop))]
-    let (global_shortcut_active, global_shortcut_error) = {
+    let (effective_shortcut, global_shortcut_active, global_shortcut_error) = {
       let _ = app;
-      (false, None)
+      (shortcut.clone(), false, None)
     };
 
     let next_auto_approve = auto_approve.unwrap_or_else(|| self.auto_approve.load(Ordering::SeqCst));
@@ -6042,7 +6050,7 @@ impl SessionManager {
         .map(|v| v.min(120))
         .unwrap_or(previous.silent_sync_interval_mins);
       locked.store.settings.minimize_to_tray = minimize_to_tray;
-      locked.store.settings.global_shortcut = shortcut;
+      locked.store.settings.global_shortcut = effective_shortcut;
       locked.store.settings.auto_approve = next_auto_approve;
       locked.store.settings.isolate_same_proxy_keep_alive = next_isolate;
       locked.store.settings.silent_sync_interval_mins = next_interval;
@@ -11516,6 +11524,18 @@ impl SessionManager {
               .await;
           });
         }
+        GroupWorkflowMode::GroupDiscussion => {
+          let mgr = Arc::clone(self);
+          let app_handle = app.clone();
+          let gid = group_id.clone();
+          let uid = user_msg_id.clone();
+          let raw_content = trimmed.clone();
+          tauri::async_runtime::spawn(async move {
+            mgr
+              .run_group_discussion_pipeline(app_handle, gid, uid, raw_content, dispatch_jobs)
+              .await;
+          });
+        }
         GroupWorkflowMode::A2aRelay => {
           let initial_visited: Vec<AccountKey> =
             dispatch_jobs.iter().map(|(_, k, _, _, _)| k.clone()).collect();
@@ -13850,6 +13870,173 @@ impl SessionManager {
         }
         break;
       }
+    }
+  }
+
+  #[cfg(desktop)]
+  async fn run_group_discussion_pipeline(
+    self: Arc<Self>,
+    app: AppHandle,
+    group_id: String,
+    user_msg_id: String,
+    raw_user_content: String,
+    jobs: Vec<(usize, AccountKey, String, Option<String>, Option<ProviderId>)>,
+  ) {
+    let total_rounds = {
+      let locked = self.inner.lock().await;
+      locked
+        .store
+        .group_chats
+        .iter()
+        .find(|g| g.id == group_id)
+        .map(|g| g.max_relay_hops.clamp(1, 3))
+        .unwrap_or(2)
+    };
+
+    let mut round_replies: Vec<(AccountKey, String, String)> = Vec::new();
+    let mut active_members: Vec<(AccountKey, Option<ProviderId>)> = Vec::new();
+
+    for (idx, member_key, msg_id, _, auto_ch) in &jobs {
+      let stage_label = Some("Diskusi Putaran 1".to_string());
+      let stage_inst = if round_replies.is_empty() {
+        Some(
+          "Ini adalah Putaran 1 diskusi grup terbuka. Sampaikan pendapat awal, informasi penting, atau pertanyaan Anda terkait topik di atas secara ringkas dan jelas."
+            .to_string(),
+        )
+      } else {
+        let prev_summary = round_replies
+          .iter()
+          .map(|(_, speaker, text)| format!("### {speaker}\n{}", text.trim()))
+          .collect::<Vec<_>>()
+          .join("\n\n");
+        let snippet: String = prev_summary.chars().take(2400).collect();
+        Some(format!(
+          "Ini adalah Putaran 1 diskusi grup terbuka. Anggota sebelumnya sudah menyampaikan pendapat berikut:\n{snippet}\n\nBerikan pendapat Anda, tambahkan informasi baru, atau ajukan pertanyaan ke anggota lain."
+        ))
+      };
+
+      if *idx > 0 {
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+      }
+
+      if let Some((actual_key, reply_text)) = self
+        .run_group_member_turn_with_failover(
+          &app,
+          &group_id,
+          member_key,
+          msg_id,
+          &user_msg_id,
+          &raw_user_content,
+          stage_label.as_deref(),
+          stage_inst.as_deref(),
+          None,
+          0,
+          auto_ch.as_ref(),
+        )
+        .await
+      {
+        if !reply_text.trim().is_empty() {
+          let alias = {
+            let locked = self.inner.lock().await;
+            Self::resolve_member_alias_locked(&locked, &actual_key)
+              .unwrap_or_else(|| actual_key.uuid.chars().take(6).collect())
+          };
+          round_replies.push((actual_key.clone(), alias, reply_text));
+          active_members.push((actual_key, auto_ch.clone()));
+        }
+      }
+    }
+
+    if total_rounds <= 1 || active_members.len() < 2 {
+      return;
+    }
+
+    for round in 2..=total_rounds {
+      let prev_round = round_replies.clone();
+      let mut next_round_replies: Vec<(AccountKey, String, String)> = Vec::new();
+      let stage_label = format!("Diskusi Putaran {round}");
+
+      for (member_key, auto_ch) in &active_members {
+        let others_summary = prev_round
+          .iter()
+          .filter(|(k, _, _)| k != member_key)
+          .map(|(_, speaker, text)| {
+            let trimmed_text: String = text.trim().chars().take(900).collect();
+            format!("### {speaker}\n{trimmed_text}")
+          })
+          .collect::<Vec<_>>()
+          .join("\n\n");
+
+        if others_summary.trim().is_empty() {
+          continue;
+        }
+
+        let msg_id = Uuid::new_v4().hyphenated().to_string();
+        let inserted = {
+          let mut locked = self.inner.lock().await;
+          let Some(g_idx) = locked.store.group_chats.iter().position(|g| g.id == group_id) else {
+            return;
+          };
+          let alias = Self::resolve_member_alias_locked(&locked, member_key)
+            .unwrap_or_else(|| member_key.uuid.chars().take(6).collect());
+          locked.store.group_chats[g_idx].messages.push(GroupChatMessage {
+            id: msg_id.clone(),
+            role: "assistant".to_string(),
+            sender: Some(member_key.clone()),
+            sender_name: alias,
+            content: String::new(),
+            created_at_ms: now_ms(),
+            status: GroupReplyStatus::Queued,
+            targets: Vec::new(),
+            error: None,
+            stage_label: Some(stage_label.clone()),
+            hop_depth: round - 1,
+            auto_routed_channel: auto_ch.as_ref().map(|p| p.as_str().to_string()),
+          });
+          let _ = save_store_atomic(&locked.store_path, &locked.store);
+          Some(Self::snapshot_from_locked(&locked))
+        };
+        if let Some(snap) = inserted {
+          self.emit_snapshot(&app, &snap);
+        }
+
+        let stage_inst = format!(
+          "Ini adalah Putaran {round} diskusi grup terbuka. Berikut pendapat, informasi, dan pertanyaan dari anggota lain di putaran sebelumnya:\n{others_summary}\n\nTanggapi mereka secara langsung seperti diskusi grup: sampaikan apakah Anda setuju/tidak setuju beserta alasannya, tambahkan informasi baru, atau ajukan pertanyaan balik ke anggota tertentu."
+        );
+
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+
+        if let Some((actual_key, reply_text)) = self
+          .run_group_member_turn_with_failover(
+            &app,
+            &group_id,
+            member_key,
+            &msg_id,
+            &user_msg_id,
+            &raw_user_content,
+            Some(&stage_label),
+            Some(&stage_inst),
+            None,
+            round - 1,
+            auto_ch.as_ref(),
+          )
+          .await
+        {
+          if !reply_text.trim().is_empty() {
+            let alias = {
+              let locked = self.inner.lock().await;
+              Self::resolve_member_alias_locked(&locked, &actual_key)
+                .unwrap_or_else(|| actual_key.uuid.chars().take(6).collect())
+            };
+            next_round_replies.push((actual_key, alias, reply_text));
+          }
+        }
+      }
+
+      if next_round_replies.is_empty() {
+        break;
+      }
+      round_replies = next_round_replies;
     }
   }
 

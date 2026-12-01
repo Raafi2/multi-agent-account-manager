@@ -2647,7 +2647,9 @@ function formatComposerHintText(
       ? " · Alur Tinjauan (Draf → Tinjauan → Final)"
       : workflowMode === "a2a_relay"
         ? ` · Estafet A2A (maks ${maxRelayHops} lompatan)`
-        : "";
+        : workflowMode === "group_discussion"
+          ? ` · Diskusi Grup (${maxRelayHops} putaran terbuka)`
+          : "";
   if (inline.hasMention) {
     if (inline.isAll) {
       return `Terdeteksi @Semua Anggota: akan diteruskan ke seluruh anggota dengan antrean batas laju${modeSuffix}`;
@@ -2696,6 +2698,9 @@ function formatComposerHintText(
   }
   if (workflowMode === "a2a_relay") {
     return `Mode Estafet A2A: jika balasan anggota berisi @anggota, lompatan berikutnya otomatis dipicu (maks ${maxRelayHops} lompatan)`;
+  }
+  if (workflowMode === "group_discussion") {
+    return `Mode Diskusi Grup: semua anggota saling membaca pendapat, memberi info, & bertanya balik selama ${maxRelayHops} putaran`;
   }
   return "Kirim ke semua anggota (ketik @ untuk menyebut anggota, Enter untuk kirim, Shift+Enter untuk baris baru)";
 }
@@ -3125,13 +3130,14 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
             <button class="workflow-mode-btn ${workflowMode === "parallel" ? "active" : ""}" data-workflow-mode="parallel" type="button">Paralel</button>
             <button class="workflow-mode-btn ${workflowMode === "review" ? "active" : ""}" data-workflow-mode="review" type="button">Alur Tinjauan</button>
             <button class="workflow-mode-btn ${workflowMode === "a2a_relay" ? "active" : ""}" data-workflow-mode="a2a_relay" type="button">Estafet A2A</button>
+            <button class="workflow-mode-btn ${workflowMode === "group_discussion" ? "active" : ""}" data-workflow-mode="group_discussion" type="button">Diskusi Grup</button>
           </div>
-          ${workflowMode === "a2a_relay" ? `
+          ${workflowMode === "a2a_relay" || workflowMode === "group_discussion" ? `
             <div class="workflow-hops-group">
-              <span class="workflow-label">Batas Estafet</span>
-              <button class="workflow-hop-btn ${maxRelayHops === 1 ? "active" : ""}" data-relay-hops="1" type="button">1 Lompatan</button>
-              <button class="workflow-hop-btn ${maxRelayHops === 2 ? "active" : ""}" data-relay-hops="2" type="button">2 Lompatan</button>
-              <button class="workflow-hop-btn ${maxRelayHops === 3 ? "active" : ""}" data-relay-hops="3" type="button">3 Lompatan</button>
+              <span class="workflow-label">${workflowMode === "group_discussion" ? "Putaran" : "Batas Estafet"}</span>
+              <button class="workflow-hop-btn ${maxRelayHops === 1 ? "active" : ""}" data-relay-hops="1" type="button">${workflowMode === "group_discussion" ? "1 Putaran" : "1 Lompatan"}</button>
+              <button class="workflow-hop-btn ${maxRelayHops === 2 ? "active" : ""}" data-relay-hops="2" type="button">${workflowMode === "group_discussion" ? "2 Putaran" : "2 Lompatan"}</button>
+              <button class="workflow-hop-btn ${maxRelayHops === 3 ? "active" : ""}" data-relay-hops="3" type="button">${workflowMode === "group_discussion" ? "3 Putaran" : "3 Lompatan"}</button>
             </div>
           ` : ""}
         </div>
@@ -5733,13 +5739,17 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       render();
       let saved = false;
       try {
-        saved = await callCommand("update_app_settings", {
+        snapshot = await invoke<ManagerSnapshot>("update_app_settings", {
           minimizeToTray: currentModal.minimizeToTray,
           globalShortcut: currentModal.globalShortcut.trim(),
           autoApprove: currentModal.autoApprove,
           isolateSameProxyKeepAlive: currentModal.isolateSameProxyKeepAlive,
           silentSyncIntervalMins: currentModal.silentSyncIntervalMins,
         });
+        syncViewModeFromSnapshot(snapshot);
+        saved = true;
+      } catch (err) {
+        currentModal.error = err instanceof Error ? err.message : String(err);
       } finally {
         currentModal.saving = false;
         if (modal === currentModal && !saved) {
