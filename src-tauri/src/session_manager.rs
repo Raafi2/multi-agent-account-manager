@@ -35,7 +35,7 @@ use tokio::sync::Mutex;
 use url::Url;
 use uuid::Uuid;
 
-pub const APP_TITLE: &str = "叠号";
+pub const APP_TITLE: &str = "Multi-Akun";
 const MAX_GROUP_MEMBERS: usize = 30;
 #[cfg(desktop)]
 const REVIEW_INLINE_CHAR_LIMIT: usize = 1200;
@@ -168,7 +168,7 @@ const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
     const BAD_EMAIL_RE = /^(?:support|privacy|help|legal|press|noreply|no-reply|info|security|contact|abuse|feedback|sales|terms|hello|team|admin|postmaster|notifications)@/i;
     const EMAIL_STRICT_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     const PROVIDER_EMAIL_RE = /@(?:[a-z0-9-]+\.)?(?:muse\.ai|hark\.com|meta\.com|facebook\.com)$/i;
-    const BAD_NAME_RE = /^(?:Meta|Muse|Hark|Button|Settings|Profile|Account|User|Avatar|Loading|Unknown|Hatch|Home|Chat|New Chat|Log in|Sign up|待登录账号|已登录账号|通用|设置)$/i;
+    const BAD_NAME_RE = /^(?:Meta|Muse|Hark|Button|Settings|Profile|Account|User|Avatar|Loading|Unknown|Hatch|Home|Chat|New Chat|Log in|Sign up|待登录账号|已登录账号|Akun Belum Masuk|Akun Sudah Masuk|通用|设置)$/i;
     const isGoodEmail = (s) => {
       if (typeof s !== 'string') return false;
       const clean = s.trim().toLowerCase();
@@ -227,12 +227,12 @@ const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
       const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
       const targetStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
       const diffDays = Math.round((targetStart - todayStart) / 86400000);
-      if (diffDays === 0) return '今天 ' + hhmm + ' 重置';
-      if (diffDays === 1) return '明天 ' + hhmm + ' 重置';
+      if (diffDays === 0) return 'Reset hari ini ' + hhmm;
+      if (diffDays === 1) return 'Reset besok ' + hhmm;
       if (d.getFullYear() === now.getFullYear()) {
-        return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hhmm + ' 重置';
+        return 'Reset ' + d.getDate() + '/' + (d.getMonth() + 1) + ' ' + hhmm;
       }
-      return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hhmm + ' 重置';
+      return 'Reset ' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + hhmm;
     };
     const mapHarkSub = (node) => {
       if (!(location.hostname || '').toLowerCase().endsWith('hark.com')) return null;
@@ -253,19 +253,19 @@ const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
           const monthlyPct = hasMonthly ? Math.max(0, Math.min(100, Math.round((meters.poolUsed / meters.poolLimit) * 100))) : null;
           if (hasDaily) {
             return {
-              planLabel: shortPlan ? (shortPlan + ' · 每日') : '每日上限',
-              planValue: '已使用 ' + dailyPct + '%',
+              planLabel: shortPlan ? (shortPlan + ' · Harian') : 'Batas harian',
+              planValue: 'Terpakai ' + dailyPct + '%',
               planSubtext: formatHarkReset(meters.dailyResetsAt),
               planUsedPercent: dailyPct,
-              extraLabel: hasMonthly ? '每月上限' : null,
-              extraValue: hasMonthly ? ('已使用 ' + monthlyPct + '%') : null,
+              extraLabel: hasMonthly ? 'Batas bulanan' : null,
+              extraValue: hasMonthly ? ('Terpakai ' + monthlyPct + '%') : null,
               extraSubtext: hasMonthly ? formatHarkReset(meters.poolResetsAt) : null,
               extraUsedPercent: monthlyPct
             };
           }
           return {
-            planLabel: shortPlan ? (shortPlan + ' · 每月') : '每月上限',
-            planValue: '已使用 ' + monthlyPct + '%',
+            planLabel: shortPlan ? (shortPlan + ' · Bulanan') : 'Batas bulanan',
+            planValue: 'Terpakai ' + monthlyPct + '%',
             planSubtext: formatHarkReset(meters.poolResetsAt),
             planUsedPercent: monthlyPct,
             extraLabel: null,
@@ -280,22 +280,22 @@ const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
       const rem = u.remaining ?? u.remaining_credits ?? u.remainingCredits ?? u.credits_remaining ?? u.creditsRemaining ?? u.balance ?? u.creditBalance ?? u.left;
       const tot = u.total ?? u.limit ?? u.total_credits ?? u.totalCredits ?? u.max ?? u.allowance;
       const used = u.used ?? u.used_credits ?? u.usedCredits ?? u.consumed;
-      const planName = u.plan_name || u.planName || u.plan || node.plan_name || node.planName || node.plan || (typeof node.tier === 'string' ? node.tier : null) || (typeof u.name === 'string' ? u.name : null) || 'Hark 额度';
+      const planName = u.plan_name || u.planName || u.plan || node.plan_name || node.planName || node.plan || (typeof node.tier === 'string' ? node.tier : null) || (typeof u.name === 'string' ? u.name : null) || 'Kuota Hark';
       if (typeof rem === 'number' || typeof used === 'number') {
         let usedPct = null;
         let planVal = '';
         if (typeof tot === 'number' && tot > 0) {
           const actualUsed = typeof used === 'number' ? used : (tot - (typeof rem === 'number' ? rem : 0));
           usedPct = Math.max(0, Math.min(100, Math.round((actualUsed / tot) * 100)));
-          planVal = '已使用 ' + usedPct + '%';
+          planVal = 'Terpakai ' + usedPct + '%';
         } else if (typeof rem === 'number') {
-          planVal = '剩余 ' + rem;
+          planVal = 'Sisa ' + rem;
         }
         const resetsAt = u.resets_at ?? u.resetsAt;
         return {
           planLabel: String(planName),
           planValue: planVal,
-          planSubtext: resetsAt ? ('将在 ' + new Date(resetsAt).toLocaleDateString() + ' 重置') : (u.period ? ('周期: ' + u.period) : null),
+          planSubtext: resetsAt ? ('Akan direset pada ' + new Date(resetsAt).toLocaleDateString()) : (u.period ? ('Periode: ' + u.period) : null),
           planUsedPercent: usedPct,
           extraLabel: null,
           extraValue: null,
@@ -322,7 +322,7 @@ const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
       const planLabel = (typeof s.usageRowLabel === 'string' && s.usageRowLabel.trim())
         || (typeof s.usage_row_label === 'string' && s.usage_row_label.trim())
         || tierName
-        || (subType === 'PAID' ? '订阅版' : subType === 'COMPLIMENTARY' ? '赠送版' : subType === 'FREE' ? '免费版' : '基础额度');
+        || (subType === 'PAID' ? 'Berbayar' : subType === 'COMPLIMENTARY' ? 'Hadiah' : subType === 'FREE' ? 'Gratis' : 'Kuota dasar');
       const rawPct = typeof u.percentUsed === 'number' ? u.percentUsed : u.percent_used;
       const qStatus = u.quotaStatus || u.quota_status || '';
       let planUsedPercent = null;
@@ -335,11 +335,11 @@ const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
         || (typeof s.usage_row_value_label === 'string' && s.usage_row_value_label.trim())
         || '';
       const planValue = rawVal
-        || (u.state === 'UNLIMITED' ? '无限额度'
-          : planUsedPercent !== null ? ('已使用 ' + planUsedPercent + '%')
-          : qStatus === 'DEPLETED' ? '已用尽'
-          : qStatus === 'LOW' ? '额度偏低'
-          : '额度充足');
+        || (u.state === 'UNLIMITED' ? 'Tanpa batas'
+          : planUsedPercent !== null ? ('Terpakai ' + planUsedPercent + '%')
+          : qStatus === 'DEPLETED' ? 'Kuota habis'
+          : qStatus === 'LOW' ? 'Kuota menipis'
+          : 'Kuota cukup');
       let planSubtext = (typeof s.statusSubtitle === 'string' && s.statusSubtitle.trim())
         || (typeof s.status_subtitle === 'string' && s.status_subtitle.trim())
         || (typeof s.usageRowFooter === 'string' && s.usageRowFooter.trim())
@@ -351,7 +351,7 @@ const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
           const ms = rawReset > 100000000000 ? rawReset : rawReset * 1000;
           const d = new Date(ms);
           if (!Number.isNaN(d.getTime())) {
-            planSubtext = '将在 ' + (d.getMonth() + 1) + '月' + d.getDate() + '日重置';
+            planSubtext = 'Akan direset pada ' + d.getDate() + '/' + (d.getMonth() + 1);
           }
         }
       }
@@ -367,12 +367,12 @@ const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
       if (topupVal || (typeof topupTot === 'number' && topupTot > 0)) {
         extraLabel = (typeof s.topupRowLabel === 'string' && s.topupRowLabel.trim())
           || (typeof s.topup_row_label === 'string' && s.topup_row_label.trim())
-          || '额外的使用额度';
+          || 'Kuota tambahan';
         if (typeof topupTot === 'number' && topupTot > 0 && typeof topupBal === 'number') {
           extraUsedPercent = Math.max(0, Math.min(100, Math.round(((topupTot - topupBal) / topupTot) * 100)));
         }
-        extraValue = topupVal || (extraUsedPercent !== null ? ('已使用 ' + extraUsedPercent + '%') : null);
-        extraSubtext = '从不过期';
+        extraValue = topupVal || (extraUsedPercent !== null ? ('Terpakai ' + extraUsedPercent + '%') : null);
+        extraSubtext = 'Tidak pernah kedaluwarsa';
       }
       return {
         planLabel,
@@ -782,13 +782,13 @@ const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
         const total = node.total_credits ?? node.monthly_limit ?? node.quota_limit;
         if (typeof total === 'number' && total > 0) {
           const pct = Math.max(0, Math.min(100, Math.round((remCredits / total) * 100)));
-          setQuota('剩余 ' + remCredits + '/' + total, pct);
+          setQuota('Sisa ' + remCredits + '/' + total, pct);
         } else {
-          setQuota('剩余额度 ' + remCredits, null);
+          setQuota('Sisa kuota ' + remCredits, null);
         }
       }
       if (node.code === 'out_of_credits' || node.error === 'rate_limit_exceeded') {
-        setQuota('额度已用尽', 0);
+        setQuota('Kuota habis', 0);
       }
       const keys = Object.keys(node);
       for (let i = 0; i < keys.length && i < 40; i++) {
@@ -1348,7 +1348,7 @@ const IDENTITY_PROBE_JS: &str = r#"(() => {
       return makeLoading();
     }
     if (host.endsWith('muse.ai') && /^\/blocked\b/.test(path)) {
-      return makePageError('账号需安全验证或受限，请在右侧处理');
+      return makePageError('Akun memerlukan verifikasi keamanan atau dibatasi, silakan selesaikan di panel kanan');
     }
     if (hasChatComposer && window.__maamAuthCheck && window.__maamAuthCheck.status === 'invalid') {
       if (Date.now() - (window.__maamAuthCheck.checkedAt || 0) > 5000) {
@@ -1392,7 +1392,7 @@ const IDENTITY_PROBE_JS: &str = r#"(() => {
         if (ac.status === 'invalid') {
           return makeLoggedOut(true);
         }
-        return makePageError(isDegradedMuseSettings ? '登录态异常，请退出或清理重登' : '页面出错，请检查代理或清理重登');
+        return makePageError(isDegradedMuseSettings ? 'Status login bermasalah, silakan keluar atau bersihkan cache lalu masuk ulang' : 'Halaman bermasalah, silakan periksa proxy atau bersihkan cache lalu masuk ulang');
       }
       if (!/^\/(settings|profile|account)\b/.test(path) && (!ac || ac.status !== 'ok')) {
         return makeLoading();
@@ -1518,22 +1518,22 @@ const IDENTITY_PROBE_JS: &str = r#"(() => {
           const fmtDomReset = (m) => {
             if (!m || !m[1]) return null;
             const s = m[1].trim();
-            return s ? (s.endsWith('重置') ? s : (s + ' 重置')) : null;
+            return s ? ((s.endsWith('重置') || /reset/i.test(s)) ? s : ('Reset ' + s)) : null;
           };
           const d = dPct !== null
             ? {
-                planLabel: '每日上限',
-                planValue: '已使用 ' + dPct + '%',
+                planLabel: 'Batas harian',
+                planValue: 'Terpakai ' + dPct + '%',
                 planSubtext: fmtDomReset(mDailyReset),
                 planUsedPercent: dPct,
-                extraLabel: mPct !== null ? '每月上限' : null,
-                extraValue: mPct !== null ? ('已使用 ' + mPct + '%') : null,
+                extraLabel: mPct !== null ? 'Batas bulanan' : null,
+                extraValue: mPct !== null ? ('Terpakai ' + mPct + '%') : null,
                 extraSubtext: mPct !== null ? fmtDomReset(mMonthlyReset) : null,
                 extraUsedPercent: mPct
               }
             : {
-                planLabel: '每月上限',
-                planValue: '已使用 ' + mPct + '%',
+                planLabel: 'Batas bulanan',
+                planValue: 'Terpakai ' + mPct + '%',
                 planSubtext: fmtDomReset(mMonthlyReset),
                 planUsedPercent: mPct,
                 extraLabel: null,
@@ -1554,9 +1554,9 @@ const IDENTITY_PROBE_JS: &str = r#"(() => {
             if (max > 0) {
               const pct = Math.max(0, Math.min(100, Math.round((cur / max) * 100)));
               const d = {
-                planLabel: 'Hark 用量',
-                planValue: '已使用 ' + pct + '%',
-                planSubtext: '当前 ' + cur + ' / ' + max,
+                planLabel: 'Penggunaan Hark',
+                planValue: 'Terpakai ' + pct + '%',
+                planSubtext: 'Saat ini ' + cur + ' / ' + max,
                 planUsedPercent: pct,
                 extraLabel: null,
                 extraValue: null,
@@ -1570,10 +1570,10 @@ const IDENTITY_PROBE_JS: &str = r#"(() => {
         }
       }
 
-      if (window.__maamQuota && window.__maamQuota.text && window.__maamQuota.text !== '剩余额度 100%') {
+      if (window.__maamQuota && window.__maamQuota.text && window.__maamQuota.text !== '剩余额度 100%' && window.__maamQuota.text !== 'Sisa kuota 100%') {
         return { text: window.__maamQuota.text, pct: window.__maamQuota.pct, detail: null };
       }
-      return { text: '正在同步额度…', pct: null, detail: null };
+      return { text: 'Menyinkronkan kuota…', pct: null, detail: null };
     };
 
     const avatar = extractAvatar();
@@ -1605,7 +1605,7 @@ const IDENTITY_PROBE_JS: &str = r#"(() => {
           window.__maamNextFLen = nfLen;
           const nfEmails = [];
           let nfName = window.__maamNextFName || '';
-          const badNameRe = /^(?:Meta|Muse|Hark|Button|Settings|Profile|Account|User|Avatar|Loading|Unknown|Hatch|Home|Chat|New Chat|Log in|Sign up|待登录账号|已登录账号|通用|设置)$/i;
+          const badNameRe = /^(?:Meta|Muse|Hark|Button|Settings|Profile|Account|User|Avatar|Loading|Unknown|Hatch|Home|Chat|New Chat|Log in|Sign up|待登录账号|已登录账号|Akun Belum Masuk|Akun Sudah Masuk|通用|设置)$/i;
           const keyedEmailRe = /\\?"(?:email|user_email|userEmail|contact_email|contactEmail|primary_email|primaryEmail|email_address|emailAddress|billing_email|billingEmail|customer_email|customerEmail|login_email|loginEmail|account_email|accountEmail|verified_email|verifiedEmail|display_label|displayLabel|contact_point|contactPoint)\\?"\s*:\s*\\?"([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\\?"/g;
           const keyedNameRe = /\\?"(?:display_name|displayName|full_name|fullName|preferred_username)\\?"\s*:\s*\\?"([^"\\]{2,60})\\?"/g;
           for (let i = 0; i < nfLen; i++) {
@@ -2162,7 +2162,7 @@ fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, prompt_text: &
 
     const authReason = findAuthPrompt();
     if (authReason) {
-      return JSON.stringify({ ok: false, status: 'needs_auth', error: '检测到页面授权确认，请前往该账号页面点击允许' });
+      return JSON.stringify({ ok: false, status: 'needs_auth', error: 'Konfirmasi otorisasi terdeteksi di halaman, silakan buka halaman akun tersebut dan klik izinkan' });
     }
 
     const loginInputs = document.querySelectorAll('input[type="password"], input[type="email"]');
@@ -2214,7 +2214,7 @@ fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, prompt_text: &
 
     if (!composer) {
       if ((window.__maamAuthCheck && window.__maamAuthCheck.status === 'invalid') || hasLoginForm || /^\/(login|signin|signup|auth)\b/.test(path)) {
-        return JSON.stringify({ ok: false, status: 'logged_out', error: '该账号登录态已失效，请前往重新登录' });
+        return JSON.stringify({ ok: false, status: 'logged_out', error: 'Sesi login akun ini telah kedaluwarsa, silakan masuk ulang' });
       }
       const bodyTxt = (document.body && document.body.innerText) || '';
       const hasRetryBtn = Array.from(document.querySelectorAll('button, a, [role="button"]')).some((el) => {
@@ -2223,7 +2223,7 @@ fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, prompt_text: &
         return /^(?:重试|Try again|退出|Log out)$/i.test(label);
       });
       if (/^\/blocked\b/.test(path) || (/(?:^|\n)\s*(?:出错了|Something went wrong|Application Error|应用出错)\s*(?:\n|$)/.test(bodyTxt) && hasRetryBtn)) {
-        return JSON.stringify({ ok: false, status: 'page_error', error: '该账号页面出错，请检查代理或清理重登' });
+        return JSON.stringify({ ok: false, status: 'page_error', error: 'Halaman akun ini bermasalah, silakan periksa proxy atau bersihkan cache lalu masuk ulang' });
       }
       if (host.includes('hark.com')) {
         const tabs = Array.from(document.querySelectorAll('button, a, [role="tab"]'));
@@ -2236,7 +2236,7 @@ fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, prompt_text: &
           }
         }
       }
-      return JSON.stringify({ ok: false, status: 'no_composer', error: '当前页面未找到聊天输入框，请切换至该账号会话页检查' });
+      return JSON.stringify({ ok: false, status: 'no_composer', error: 'Kotak input obrolan tidak ditemukan di halaman ini, silakan buka halaman obrolan akun tersebut untuk memeriksa' });
     }
 
     const resolveChatColumn = (comp) => {
@@ -2643,7 +2643,7 @@ fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> String {
     const jobId = __JOB_ID__;
     const job = window.__maamGroupJobs && window.__maamGroupJobs[jobId];
     if (!job) {
-      return JSON.stringify({ state: 'error', text: '', error: '页面已刷新或任务上下文已丢失' });
+      return JSON.stringify({ state: 'error', text: '', error: 'Halaman telah dimuat ulang atau konteks tugas hilang' });
     }
 
     const isVisibleEl = (el, minW = 16, minH = 12) => {
@@ -2694,7 +2694,7 @@ fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> String {
 
     const authReason = findAuthPrompt();
     if (authReason) {
-      return JSON.stringify({ state: 'needs_auth', text: job.lastText || '', error: '该账号触发授权确认，请前往原生页面点击允许后重试' });
+      return JSON.stringify({ state: 'needs_auth', text: job.lastText || '', error: 'Akun ini memicu konfirmasi otorisasi, silakan klik izinkan di halaman asli lalu coba lagi' });
     }
 
     const isInteractiveBtn = (b) => {
@@ -3330,10 +3330,10 @@ fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> String {
     if (!isGenerating && fatalChatNet && (now - (fatalChatNet.updatedAt || fatalChatNet.startedAt)) >= 2500) {
       cleanupJob();
       const msg = (fatalChatNet.status === 401 || fatalChatNet.status === 403)
-        ? ('目标站点鉴权失效（HTTP ' + fatalChatNet.status + '），请前往该账号页面重新登录')
+        ? ('Autentikasi situs target gagal (HTTP ' + fatalChatNet.status + '), silakan masuk ulang di halaman akun tersebut')
         : fatalChatNet.status === 429
-          ? '触发目标站点限流（HTTP 429），请稍后点击重试'
-          : ('目标接口报错（HTTP ' + fatalChatNet.status + (fatalChatNet.errorSnippet ? '：' + fatalChatNet.errorSnippet : '') + '）');
+          ? 'Terkena batas permintaan situs target (HTTP 429), silakan klik coba lagi nanti'
+          : ('Endpoint target mengembalikan error (HTTP ' + fatalChatNet.status + (fatalChatNet.errorSnippet ? ': ' + fatalChatNet.errorSnippet : '') + ')');
       return JSON.stringify({ state: 'error', text: '', error: msg });
     }
 
@@ -3345,8 +3345,8 @@ fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> String {
 
     if (isAsyncAgent && !job.lastText && !progressText && sentIntoDom && elapsedMs >= 7000) {
       progressText = okPost
-        ? ('服务端已接收（HTTP ' + okPost.status + '），等待异步回复…')
-        : '消息已发出，等待服务端响应…';
+        ? ('Diterima server (HTTP ' + okPost.status + '), menunggu balasan asinkron…')
+        : 'Pesan terkirim, menunggu respons server…';
     }
 
     const timedOut = stillUnsent
@@ -3358,12 +3358,12 @@ fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> String {
       cleanupJob();
       const waitedSec = Math.round(elapsedMs / 1000);
       const msg = stillUnsent
-        ? '消息已填入但未能自动触发发送，请前往该账号页面检查输入框'
+        ? 'Pesan telah diisi tetapi gagal dikirim otomatis, silakan periksa kotak input di halaman akun tersebut'
         : okPost
-          ? ('服务端已接收消息（HTTP ' + okPost.status + '，已等待 ' + waitedSec + ' 秒），但未返回回复（可能服务端静默跳过或长连接中断），可前往查看或手动重试')
+          ? ('Server menerima pesan (HTTP ' + okPost.status + ', sudah menunggu ' + waitedSec + ' detik), tetapi belum ada balasan (kemungkinan dilewati server atau koneksi terputus), silakan periksa atau coba lagi secara manual')
           : (!sentIntoDom && !relevantNet.some((e) => e.method === 'POST'))
-            ? '未检测到发送请求发出，请检查该账号登录或网络状态后重试'
-            : ('发送后未检测到新回复（已等待 ' + waitedSec + ' 秒），可前往查看或手动重试');
+            ? 'Permintaan kirim tidak terdeteksi, silakan periksa status login atau jaringan akun tersebut lalu coba lagi'
+            : ('Tidak ada balasan baru terdeteksi setelah mengirim (sudah menunggu ' + waitedSec + ' detik), silakan periksa atau coba lagi secara manual');
       return JSON.stringify({ state: 'error', text: '', error: msg });
     }
 
@@ -3766,7 +3766,7 @@ fn build_group_sync_latest_js(adapter: &SiteAdapterConfig, raw_user_content: &st
     return JSON.stringify({
       ok: Boolean(text),
       text: text || '',
-      error: text ? '' : '未在当前页面检测到可同步的助手回复',
+      error: text ? '' : 'Tidak ditemukan balasan asisten yang dapat disinkronkan di halaman ini',
     });
   } catch (err) {
     return JSON.stringify({ ok: false, text: '', error: String(err) });
@@ -3864,16 +3864,24 @@ struct AccountQuotaEval {
 
 #[cfg_attr(not(desktop), allow(dead_code))]
 fn is_quota_value_depleted(val: &str) -> bool {
+  let lower = val.to_ascii_lowercase();
   val.contains("用尽")
     || val.contains("耗尽")
     || val.contains("DEPLETED")
     || val.contains("剩余 0")
     || val.contains("剩余0")
+    || lower.contains("habis")
+    || lower.contains("sisa 0")
+    || lower.contains("sisa0")
 }
 
 #[cfg_attr(not(desktop), allow(dead_code))]
 fn is_quota_value_low(val: &str) -> bool {
-  val.contains("偏低") || val.contains("LOW")
+  let lower = val.to_ascii_lowercase();
+  val.contains("偏低")
+    || val.contains("LOW")
+    || lower.contains("menipis")
+    || lower.contains("rendah")
 }
 
 #[cfg_attr(not(desktop), allow(dead_code))]
@@ -3899,7 +3907,7 @@ fn evaluate_account_quota(acc: &AccountRecord) -> AccountQuotaEval {
         || is_quota_value_low(extra_val));
     let extra_is_cap = d.extra_label.as_deref().is_some_and(|lbl| {
       let lower = lbl.to_ascii_lowercase();
-      lbl.contains('月') || lower.contains("monthly")
+      lbl.contains('月') || lower.contains("monthly") || lower.contains("bulanan")
     });
 
     if extra_is_cap {
@@ -4167,11 +4175,11 @@ impl SessionManager {
           Self::toggle_main_window(app_cb);
         }
       })
-      .map_err(|e| format!("快捷键格式无效或已被其他应用占用: {e}"))?;
+      .map_err(|e| format!("Format pintasan tidak valid atau sedang digunakan aplikasi lain: {e}"))?;
       Ok(true)
     })
     .await
-    .map_err(|e| format!("应用全局快捷键中断: {e}"))?
+    .map_err(|e| format!("Gagal menerapkan pintasan global: {e}"))?
   }
 
   fn snapshot_from_locked(locked: &InnerState) -> ManagerSnapshot {
@@ -4327,7 +4335,7 @@ impl SessionManager {
         if in_cleanup || !exists {
           locked.store.last_committed = None;
           let _ = save_store_atomic(&locked.store_path, &locked.store);
-          locked.notice = Some("上次记录的账号键不存在或已清理，已回到管理页".to_string());
+          locked.notice = Some("Kunci akun terakhir yang tercatat tidak ditemukan atau telah dibersihkan, kembali ke halaman manajemen".to_string());
           None
         } else if !enabled {
           None
@@ -4833,14 +4841,14 @@ impl SessionManager {
     app: &AppHandle,
     raw_provider: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
     let next_seq = self.current_seq.fetch_add(1, Ordering::SeqCst) + 1;
 
     #[cfg(desktop)]
     let warm_restore = {
       let mut locked = self.inner.lock().await;
       let spec = resolve_provider(&provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
       locked.active_group_id = None;
       locked.selected_provider_id = provider_id.clone();
       self.hide_foreground_slot(app, next_seq, &mut locked).await;
@@ -4875,7 +4883,7 @@ impl SessionManager {
     {
       let mut locked = self.inner.lock().await;
       let _ = resolve_provider(&provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
       locked.active_group_id = None;
       locked.selected_provider_id = provider_id;
       self.hide_foreground_slot(app, next_seq, &mut locked).await;
@@ -4895,10 +4903,10 @@ impl SessionManager {
     raw_timezone: Option<&str>,
     raw_cookies: Option<&str>,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
     let trimmed = raw_alias.trim();
     let (alias, auto_alias) = if trimmed.is_empty() {
-      ("待登录账号".to_string(), true)
+      ("Akun Belum Masuk".to_string(), true)
     } else {
       (trimmed.to_string(), false)
     };
@@ -4913,15 +4921,15 @@ impl SessionManager {
 
     let (parsed_cookie_specs, cookie_hint, url_opt, spec_enabled_check) = {
       let spec = resolve_provider(&provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
       if !spec.info.enabled {
-        return Err(format!("{} 当前待接入，暂不支持添加内嵌账号", spec.info.name));
+        return Err(format!("{} saat ini belum terhubung, penambahan akun tersemat belum didukung", spec.info.name));
       }
       if let Some(raw_ck) = cookie_raw_opt {
-        let url = Url::parse(&spec.info.entry_url).map_err(|_| "服务入口地址无效".to_string())?;
+        let url = Url::parse(&spec.info.entry_url).map_err(|_| "URL masuk layanan tidak valid".to_string())?;
         let default_host = url
           .host_str()
-          .ok_or_else(|| "服务入口域名无效".to_string())?
+          .ok_or_else(|| "Domain masuk layanan tidak valid".to_string())?
           .to_string();
         let specs = platform::parse_imported_cookies(
           raw_ck,
@@ -4940,7 +4948,7 @@ impl SessionManager {
     let (created_key, profile_dir) = {
       let mut locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
-        return Err("请先处理 UUID 归属冲突后再新增账号".to_string());
+        return Err("Harap selesaikan konflik kepemilikan UUID sebelum menambah akun baru".to_string());
       }
 
       let uuid = loop {
@@ -5016,7 +5024,7 @@ impl SessionManager {
       let _ = self.switch_account_internal(app, created_key, false).await?;
       let snap = {
         let mut locked = self.inner.lock().await;
-        locked.notice = Some("已通过 Cookie 添加一个账号".to_string());
+        locked.notice = Some("Berhasil menambahkan akun melalui Cookie".to_string());
         Self::snapshot_from_locked(&locked)
       };
       self.emit_snapshot(app, &snap);
@@ -5031,12 +5039,12 @@ impl SessionManager {
     raw_provider: &str,
     raw_proxy_url: &str,
   ) -> Result<ProxyTestResult, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
     let entry_url = {
       let locked = self.inner.lock().await;
       let _ = locked;
       resolve_provider(&provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?
+        .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?
         .info
         .entry_url
     };
@@ -5052,27 +5060,27 @@ impl SessionManager {
     raw_proxy_url: Option<&str>,
     raw_timezone: Option<&str>,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "UUID akun tidak valid".to_string())?;
     let alias = raw_alias.trim();
     if alias.is_empty()
       && raw_timezone.is_none()
       && (raw_proxy_url.is_none() || !platform::SUPPORTS_ACCOUNT_PROXY)
     {
-      return Err("账号别名不能为空".to_string());
+      return Err("Alias akun tidak boleh kosong".to_string());
     }
     let proxy_update = raw_proxy_url.map(platform::parse_account_proxy).transpose()?;
     let timezone_update = raw_timezone.map(platform::parse_account_timezone).transpose()?;
 
     let mut locked = self.inner.lock().await;
     let spec = resolve_provider(&provider_id)
-      .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+      .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
     let index = locked
       .store
       .accounts
       .iter()
       .position(|a| a.provider_id == provider_id && a.uuid == uuid)
-      .ok_or_else(|| "未找到匹配的账号记录".to_string())?;
+      .ok_or_else(|| "Catatan akun yang cocok tidak ditemukan".to_string())?;
     let mut updated = locked.store.accounts[index].clone();
     if !alias.is_empty() {
       updated.alias = alias.to_string();
@@ -5087,7 +5095,7 @@ impl SessionManager {
     let proxy_changed = updated.proxy_url != locked.store.accounts[index].proxy_url;
     let timezone_changed = updated.timezone != locked.store.accounts[index].timezone;
     if (proxy_changed || timezone_changed) && !locked.conflicts.is_empty() {
-      return Err("请先处理 UUID 归属冲突后再修改代理或时区".to_string());
+      return Err("Harap selesaikan konflik kepemilikan UUID sebelum mengubah proxy atau zona waktu".to_string());
     }
     if updated == locked.store.accounts[index] {
       return Ok(Self::snapshot_from_locked(&locked));
@@ -5146,34 +5154,34 @@ impl SessionManager {
     raw_provider: &str,
     raw_uuid: &str,
   ) -> Result<(), String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "UUID akun tidak valid".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid,
     };
     let locked = self.inner.lock().await;
     if !locked.conflicts.is_empty() {
-      return Err("存在 UUID 归属冲突，请先完成归属裁决".to_string());
+      return Err("Terdapat konflik kepemilikan UUID, harap selesaikan konflik kepemilikan terlebih dahulu".to_string());
     }
     if locked.store.pending_cleanup.contains(&key)
       || !locked.store.accounts.iter().any(|account| {
         account.provider_id == key.provider_id && account.uuid == key.uuid
       })
     {
-      return Err("账号归属核对失败，未找到可用的账号".to_string());
+      return Err("Verifikasi kepemilikan akun gagal, tidak ditemukan akun yang tersedia".to_string());
     }
     let spec = resolve_provider(&provider_id)
-      .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+      .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
     if !spec.info.enabled {
-      return Err("该服务尚未开放应用内嵌".to_string());
+      return Err("Layanan ini belum mendukung penyematan dalam aplikasi".to_string());
     }
-    let url = Url::parse(&spec.info.entry_url).map_err(|_| "服务入口地址无效".to_string())?;
+    let url = Url::parse(&spec.info.entry_url).map_err(|_| "URL masuk layanan tidak valid".to_string())?;
 
     #[cfg(target_os = "macos")]
     {
       drop(locked);
-      let uuid = Uuid::parse_str(&key.uuid).map_err(|_| "账号资料标识无效".to_string())?;
+      let uuid = Uuid::parse_str(&key.uuid).map_err(|_| "ID profil akun tidak valid".to_string())?;
       let (header, summary) = platform::read_macos_cookies_for_url(app, uuid, url).await?;
       self.apply_cookie_expiry_summary(app, &key, summary).await;
       platform::write_cookie_clipboard(app, header).await
@@ -5195,7 +5203,7 @@ impl SessionManager {
     {
       drop(locked);
       let _ = (app, url);
-      Err("当前平台不支持复制 Cookie".to_string())
+      Err("Platform saat ini tidak mendukung penyalinan Cookie".to_string())
     }
   }
 
@@ -5208,7 +5216,7 @@ impl SessionManager {
       let current_ms = now_ms();
       let cookies = webview
         .cookies_for_url(url)
-        .map_err(|_| "读取账号 Cookie 失败".to_string())?;
+        .map_err(|_| "Gagal membaca Cookie akun".to_string())?;
       let mut pairs = Vec::with_capacity(cookies.len());
       let mut metas = Vec::with_capacity(cookies.len());
       for cookie in &cookies {
@@ -5233,7 +5241,7 @@ impl SessionManager {
       Ok((header, summary))
     })
     .await
-    .map_err(|_| "读取账号 Cookie 中断".to_string())?
+    .map_err(|_| "Pembacaan Cookie akun terputus".to_string())?
   }
 
   #[cfg(windows)]
@@ -5245,20 +5253,20 @@ impl SessionManager {
     url: Url,
   ) -> Result<(String, platform::CookieExpirySummary), String> {
     let profile_dir = locked.app_data_dir.join("profiles").join(&key.uuid);
-    let uuid = Uuid::parse_str(&key.uuid).map_err(|_| "账号资料标识无效".to_string())?;
+    let uuid = Uuid::parse_str(&key.uuid).map_err(|_| "ID profil akun tidak valid".to_string())?;
     let existing = locked.warm_pool.get(key).and_then(|entry| app.get_webview(&entry.webview_label));
     let temporary = existing.is_none();
     let webview = match existing {
       Some(webview) => webview,
       None => {
         if !profile_dir.is_dir() {
-          return Err("该账号暂无可复制的 Cookie，请先登录".to_string());
+          return Err("Akun ini belum memiliki Cookie untuk disalin, silakan masuk terlebih dahulu".to_string());
         }
         let account = locked.store.accounts.iter().find(|account| {
           account.provider_id == key.provider_id && account.uuid == key.uuid
-        }).ok_or_else(|| "未找到可用的账号".to_string())?;
+        }).ok_or_else(|| "Tidak ditemukan akun yang tersedia".to_string())?;
         let proxy = platform::parse_account_proxy(account.proxy_url.as_deref().unwrap_or_default())?;
-        let window = app.get_window("main").ok_or_else(|| "主窗口不存在".to_string())?;
+        let window = app.get_window("main").ok_or_else(|| "Jendela utama tidak ditemukan".to_string())?;
         let instance_id = self.view_counter.fetch_add(1, Ordering::SeqCst);
         let builder = tauri::webview::WebviewBuilder::new(
           format!("cookie-{instance_id}"),
@@ -5271,7 +5279,7 @@ impl SessionManager {
           platform::with_windows_account_proxy(builder, proxy.as_ref(), &app.config().identifier)?;
         let (position, size) = Self::initial_hidden_child_rect(&window);
         let webview = window.add_child(builder, position, size)
-          .map_err(|_| "无法打开该账号的会话资料，请重试".to_string())?;
+          .map_err(|_| "Tidak dapat membuka data sesi akun ini, silakan coba lagi".to_string())?;
         let _ = webview.hide();
         webview
       }
@@ -5296,7 +5304,7 @@ impl SessionManager {
     urls: Vec<Url>,
   ) -> Result<Vec<platform::ImportedCookieSpec>, String> {
     let profile_dir = locked.app_data_dir.join("profiles").join(&key.uuid);
-    let uuid = Uuid::parse_str(&key.uuid).map_err(|_| "账号资料标识无效".to_string())?;
+    let uuid = Uuid::parse_str(&key.uuid).map_err(|_| "ID profil akun tidak valid".to_string())?;
     let existing = locked
       .warm_pool
       .get(key)
@@ -5313,12 +5321,12 @@ impl SessionManager {
           .accounts
           .iter()
           .find(|account| account.provider_id == key.provider_id && account.uuid == key.uuid)
-          .ok_or_else(|| "未找到可用的账号".to_string())?;
+          .ok_or_else(|| "Tidak ditemukan akun yang tersedia".to_string())?;
         let proxy =
           platform::parse_account_proxy(account.proxy_url.as_deref().unwrap_or_default())?;
         let window = app
           .get_window("main")
-          .ok_or_else(|| "主窗口不存在".to_string())?;
+          .ok_or_else(|| "Jendela utama tidak ditemukan".to_string())?;
         let instance_id = self.view_counter.fetch_add(1, Ordering::SeqCst);
         let builder = tauri::webview::WebviewBuilder::new(
           format!("sync-cookie-{instance_id}"),
@@ -5332,7 +5340,7 @@ impl SessionManager {
         let (position, size) = Self::initial_hidden_child_rect(&window);
         let webview = window
           .add_child(builder, position, size)
-          .map_err(|_| "无法打开该账号的会话资料".to_string())?;
+          .map_err(|_| "Tidak dapat membuka data sesi akun ini".to_string())?;
         let _ = webview.hide();
         webview
       }
@@ -5393,7 +5401,7 @@ impl SessionManager {
         Ok::<Vec<platform::ImportedCookieSpec>, String>(out)
       })
       .await
-      .map_err(|_| "读取账号 Cookie 中断".to_string())?
+      .map_err(|_| "Pembacaan Cookie akun terputus".to_string())?
     }
     .await;
 
@@ -5415,7 +5423,7 @@ impl SessionManager {
     #[cfg(desktop)]
     {
       let _ = url;
-      let parsed_uuid = Uuid::parse_str(&key.uuid).map_err(|_| "账号资料标识无效".to_string())?;
+      let parsed_uuid = Uuid::parse_str(&key.uuid).map_err(|_| "ID profil akun tidak valid".to_string())?;
       let tauri_cookies = specs
         .iter()
         .map(platform::imported_cookie_to_tauri)
@@ -5433,7 +5441,7 @@ impl SessionManager {
         Some(wv) => (wv, false),
         None => {
           let proxy = platform::parse_account_proxy(proxy_raw)?;
-          let window = app.get_window("main").ok_or_else(|| "主窗口不存在".to_string())?;
+          let window = app.get_window("main").ok_or_else(|| "Jendela utama tidak ditemukan".to_string())?;
           let instance_id = self.view_counter.fetch_add(1, Ordering::SeqCst);
           #[allow(unused_mut)]
           let mut builder = tauri::webview::WebviewBuilder::new(
@@ -5464,7 +5472,7 @@ impl SessionManager {
           let (position, size) = Self::initial_hidden_child_rect(&window);
           let temp_wv = window
             .add_child(builder, position, size)
-            .map_err(|_| "无法创建 Cookie 导入视图，请重试".to_string())?;
+            .map_err(|_| "Tidak dapat membuat tampilan impor Cookie, silakan coba lagi".to_string())?;
           let _ = temp_wv.hide();
           (temp_wv, true)
         }
@@ -5474,7 +5482,7 @@ impl SessionManager {
         platform::verify_desktop_profile_binding(&wv, parsed_uuid, profile_dir).await?;
         for cookie in tauri_cookies {
           wv.set_cookie(cookie)
-            .map_err(|err| format!("写入 Cookie 失败: {err}"))?;
+            .map_err(|err| format!("Gagal menulis Cookie: {err}"))?;
         }
         tokio::time::sleep(std::time::Duration::from_millis(120)).await;
         #[cfg(windows)]
@@ -5510,7 +5518,7 @@ impl SessionManager {
     #[cfg(not(any(desktop, mobile)))]
     {
       let _ = (self, app, key, url, proxy_raw, profile_dir, specs);
-      Err("当前平台不支持导入 Cookie".to_string())
+      Err("Platform saat ini tidak mendukung impor Cookie".to_string())
     }
   }
 
@@ -5521,8 +5529,8 @@ impl SessionManager {
     raw_uuid: &str,
     raw_cookies: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "UUID akun tidak valid".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -5531,26 +5539,26 @@ impl SessionManager {
     let (spec, url, default_host, proxy_raw, profile_dir) = {
       let locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
-        return Err("存在 UUID 归属冲突，请先完成归属裁决".to_string());
+        return Err("Terdapat konflik kepemilikan UUID, harap selesaikan konflik kepemilikan terlebih dahulu".to_string());
       }
       if locked.store.pending_cleanup.contains(&key) {
-        return Err("该账号正在清理缓存，请稍后再试".to_string());
+        return Err("Akun ini sedang membersihkan cache, silakan coba lagi nanti".to_string());
       }
       let account = locked
         .store
         .accounts
         .iter()
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-        .ok_or_else(|| "未找到对应的账号记录".to_string())?;
+        .ok_or_else(|| "Catatan akun tidak ditemukan".to_string())?;
       let spec = resolve_provider(&provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
       if !spec.info.enabled {
-        return Err("该服务尚未开放应用内嵌".to_string());
+        return Err("Layanan ini belum mendukung penyematan dalam aplikasi".to_string());
       }
-      let url = Url::parse(&spec.info.entry_url).map_err(|_| "服务入口地址无效".to_string())?;
+      let url = Url::parse(&spec.info.entry_url).map_err(|_| "URL masuk layanan tidak valid".to_string())?;
       let default_host = url
         .host_str()
-        .ok_or_else(|| "服务入口域名无效".to_string())?
+        .ok_or_else(|| "Domain masuk layanan tidak valid".to_string())?
         .to_string();
       (
         spec,
@@ -5606,7 +5614,7 @@ impl SessionManager {
         let _ = self.reload_account(app, raw_provider, raw_uuid).await?;
         let snap = {
           let mut locked = self.inner.lock().await;
-          locked.notice = Some("已通过 Cookie 更新账号登录态并刷新页面".to_string());
+          locked.notice = Some("Status login akun diperbarui melalui Cookie dan halaman dimuat ulang".to_string());
           Self::snapshot_from_locked(&locked)
         };
         self.emit_snapshot(app, &snap);
@@ -5621,7 +5629,7 @@ impl SessionManager {
 
       let snap = {
         let mut locked = self.inner.lock().await;
-        locked.notice = Some("已通过 Cookie 更新账号登录态，点击账号即可加载".to_string());
+        locked.notice = Some("Status login akun diperbarui melalui Cookie, klik akun untuk memuat".to_string());
         Self::snapshot_from_locked(&locked)
       };
       self.emit_snapshot(app, &snap);
@@ -5646,7 +5654,7 @@ impl SessionManager {
           target.auth_state = AuthState::Unknown;
         }
         let _ = save_store_atomic(&locked.store_path, &locked.store);
-        locked.notice = Some("已通过 Cookie 更新账号登录态，点击账号即可进入".to_string());
+        locked.notice = Some("Status login akun diperbarui melalui Cookie, klik akun untuk masuk".to_string());
         Self::snapshot_from_locked(&locked)
       };
       self.emit_snapshot(app, &snap);
@@ -5656,7 +5664,7 @@ impl SessionManager {
     #[cfg(not(any(desktop, mobile)))]
     {
       let _ = (win_cold_summary, cookie_hint);
-      Err("当前平台不支持导入 Cookie".to_string())
+      Err("Platform saat ini tidak mendukung impor Cookie".to_string())
     }
   }
 
@@ -5666,8 +5674,8 @@ impl SessionManager {
     raw_provider: &str,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "UUID akun tidak valid".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -5676,14 +5684,14 @@ impl SessionManager {
     let closed_desktop_view = {
       let mut locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
-        return Err("存在 UUID 归属冲突，请先完成归属裁决".to_string());
+        return Err("Terdapat konflik kepemilikan UUID, harap selesaikan konflik kepemilikan terlebih dahulu".to_string());
       }
       let idx = locked
         .store
         .accounts
         .iter()
         .position(|a| a.provider_id == provider_id && a.uuid == uuid)
-        .ok_or_else(|| "账号归属核对失败，未找到该账号".to_string())?;
+        .ok_or_else(|| "Verifikasi kepemilikan akun gagal, akun tidak ditemukan".to_string())?;
 
       locked.store.accounts.remove(idx);
       for group in &mut locked.store.group_chats {
@@ -5760,10 +5768,10 @@ impl SessionManager {
     raw_provider: &str,
     ordered_uuids: Vec<String>,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
     let mut locked = self.inner.lock().await;
     if !locked.conflicts.is_empty() {
-      return Err("存在 UUID 归属冲突，请先处理冲突后再调整顺序".to_string());
+      return Err("Terdapat konflik kepemilikan UUID, harap selesaikan konflik sebelum mengubah urutan".to_string());
     }
 
     let slot_indices: Vec<usize> = locked
@@ -5775,7 +5783,7 @@ impl SessionManager {
       .collect();
 
     if ordered_uuids.len() != slot_indices.len() {
-      return Err("账号数量变化，请刷新后重试".to_string());
+      return Err("Jumlah akun berubah, silakan muat ulang dan coba lagi".to_string());
     }
 
     let existing_by_uuid: HashMap<String, usize> = slot_indices
@@ -5786,13 +5794,13 @@ impl SessionManager {
     let mut seen = HashSet::with_capacity(ordered_uuids.len());
     let mut reordered = Vec::with_capacity(ordered_uuids.len());
     for raw_uuid in ordered_uuids {
-      let uuid = normalize_uuid(&raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+      let uuid = normalize_uuid(&raw_uuid).ok_or_else(|| "UUID akun tidak valid".to_string())?;
       if !seen.insert(uuid.clone()) {
-        return Err("存在重复的账号排序项".to_string());
+        return Err("Terdapat duplikasi item urutan akun".to_string());
       }
       let &src_idx = existing_by_uuid
         .get(&uuid)
-        .ok_or_else(|| "账号列表已变更，请刷新后重试".to_string())?;
+        .ok_or_else(|| "Daftar akun telah berubah, silakan muat ulang dan coba lagi".to_string())?;
       reordered.push(locked.store.accounts[src_idx].clone());
     }
 
@@ -5822,8 +5830,8 @@ impl SessionManager {
     raw_provider: &str,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "UUID akun tidak valid".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -5841,12 +5849,12 @@ impl SessionManager {
           .find(|a| a.provider_id == provider_id && a.uuid == uuid)
           .cloned()
         else {
-          return Err("未找到对应的账号记录".to_string());
+          return Err("Catatan akun tidak ditemukan".to_string());
         };
         let spec = resolve_provider(&provider_id)
-          .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+          .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
         if !spec.info.enabled {
-          return Err("该服务尚未开放应用内嵌".to_string());
+          return Err("Layanan ini belum mendukung penyematan dalam aplikasi".to_string());
         }
         let was_active = locked
           .active_slot
@@ -5886,7 +5894,7 @@ impl SessionManager {
         .iter()
         .any(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
       {
-        return Err("未找到对应的账号记录".to_string());
+        return Err("Catatan akun tidak ditemukan".to_string());
       }
       Ok(Self::snapshot_from_locked(&locked))
     }
@@ -5898,8 +5906,8 @@ impl SessionManager {
     raw_provider: &str,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "UUID akun tidak valid".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -5908,14 +5916,14 @@ impl SessionManager {
     let (was_active, closed_desktop_view) = {
       let mut locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
-        return Err("存在 UUID 归属冲突，请先完成归属裁决".to_string());
+        return Err("Terdapat konflik kepemilikan UUID, harap selesaikan konflik kepemilikan terlebih dahulu".to_string());
       }
       let idx = locked
         .store
         .accounts
         .iter()
         .position(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-        .ok_or_else(|| "未找到对应的账号记录".to_string())?;
+        .ok_or_else(|| "Catatan akun tidak ditemukan".to_string())?;
 
       let active_matches = locked
         .active_slot
@@ -5995,7 +6003,7 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let shortcut = raw_shortcut.trim().to_string();
     if shortcut.chars().count() > 80 {
-      return Err("全局快捷键长度过长".to_string());
+      return Err("Pintasan global terlalu panjang".to_string());
     }
 
     #[cfg(desktop)]
@@ -6121,13 +6129,13 @@ impl SessionManager {
         .unwrap()
         .get(&download_id)
         .cloned()
-        .ok_or_else(|| "未找到对应的下载文件记录".to_string())?;
+        .ok_or_else(|| "Catatan file unduhan tidak ditemukan".to_string())?;
       platform::reveal_path_in_file_manager(&path)
     }
     #[cfg(not(desktop))]
     {
       let _ = download_id;
-      Err("当前平台不支持打开本地文件夹".to_string())
+      Err("Platform saat ini tidak mendukung membuka folder lokal".to_string())
     }
   }
 
@@ -6163,7 +6171,7 @@ impl SessionManager {
     let (accounts, group_chats, external_agents) = {
       let locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
-        return Err("存在 UUID 归属冲突，请先处理冲突后再导出".to_string());
+        return Err("Terdapat konflik kepemilikan UUID, harap selesaikan konflik sebelum mengekspor".to_string());
       }
       let all_accounts = locked
         .store
@@ -6207,7 +6215,7 @@ impl SessionManager {
         })
         .collect::<Vec<_>>();
       if selected_set.is_some() && total_count > 0 && accounts.is_empty() {
-        return Err("请至少选择一个要同步的账号".to_string());
+        return Err("Pilih setidaknya satu akun untuk disinkronkan".to_string());
       }
       let group_chats = if accounts.len() < total_count {
         let kept_keys = accounts
@@ -6364,7 +6372,7 @@ impl SessionManager {
     {
       let mut locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
-        return Err("存在 UUID 归属冲突，请先处理冲突后再导入".to_string());
+        return Err("Terdapat konflik kepemilikan UUID, harap selesaikan konflik sebelum mengimpor".to_string());
       }
 
       for mut incoming in payload.accounts {
@@ -6428,7 +6436,7 @@ impl SessionManager {
           rec.cookie_expires_at_ms = None;
           rec.cookie_session_only = false;
           if rec.alias.trim().is_empty() {
-            rec.alias = format!("账号 {}", locked.store.accounts.len() + 1);
+            rec.alias = format!("Akun {}", locked.store.accounts.len() + 1);
             rec.auto_alias = true;
           }
           locked.store.accounts.push(rec);
@@ -6565,7 +6573,7 @@ impl SessionManager {
       }
       let _ = save_store_atomic(&locked.store_path, &locked.store);
       locked.notice = Some(format!(
-        "同步完成：新增 {} 个账号，更新 {} 个账号，写入 {} 个账号登录态",
+        "Sinkronisasi selesai: {} akun ditambahkan, {} akun diperbarui, {} status login akun ditulis",
         added_accounts, updated_accounts, imported_cookie_accounts
       ));
       Self::snapshot_from_locked(&locked)
@@ -6744,7 +6752,7 @@ impl SessionManager {
       mode: "relay".to_string(),
       relay_url: Some(base_url),
       address: format!("{host} / {}", &prepared.channel_id[..8]),
-      passphrase: "每次随机 256-bit 密钥（仅含于二维码）".to_string(),
+      passphrase: "Kunci acak 256-bit setiap sesi (hanya ada di kode QR)".to_string(),
       sync_uri: prepared.sync_uri,
       qr_svg: prepared.qr_svg,
       expires_at_ms: prepared.expires_at_ms,
@@ -6799,7 +6807,7 @@ impl SessionManager {
     #[cfg(not(mobile))]
     {
       let _ = app;
-      Err("桌面端请使用加密备份文件或输入局域网同步地址".to_string())
+      Err("Untuk versi desktop, silakan gunakan file cadangan terenkripsi atau masukkan alamat sinkronisasi LAN".to_string())
     }
   }
 
@@ -6942,12 +6950,12 @@ impl SessionManager {
     app: &AppHandle,
     raw_provider: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
     let homepage = {
       let locked = self.inner.lock().await;
       let _ = locked;
       resolve_provider(&provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?
+        .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?
         .info
         .homepage_url
     };
@@ -6971,8 +6979,8 @@ impl SessionManager {
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
     let keep_provider =
-      ProviderId::parse(keep_provider_raw).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+      ProviderId::parse(keep_provider_raw).ok_or_else(|| "ID layanan tidak valid".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "UUID akun tidak valid".to_string())?;
 
     let mut locked = self.inner.lock().await;
     let mut kept_first = false;
@@ -7005,8 +7013,8 @@ impl SessionManager {
     raw_provider: &str,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "ID layanan tidak valid".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "UUID akun tidak valid".to_string())?;
     let key = AccountKey { provider_id, uuid };
     self.switch_account_internal(app, key, false).await
   }
@@ -7257,16 +7265,16 @@ impl SessionManager {
       let plan = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，已停留在管理页".to_string());
+          return Err("Terdapat konflik kepemilikan UUID, tetap berada di halaman manajemen".to_string());
         }
         let spec = resolve_provider(&key.provider_id)
-          .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+          .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
         if !spec.info.enabled {
-          return Err(format!("{} 尚未开放应用内嵌", spec.info.name));
+          return Err(format!("{} belum mendukung penyematan dalam aplikasi", spec.info.name));
         }
         if locked.store.pending_cleanup.contains(&key) {
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
-          locked.notice = Some("该账号正在清理本地资料，请稍后重试或重新创建".to_string());
+          locked.notice = Some("Akun ini sedang membersihkan data lokal, silakan coba lagi nanti atau buat ulang".to_string());
           DesktopSwitchPlan::Abort(Self::snapshot_from_locked(&locked))
         } else {
           let Some(acc) = locked
@@ -7277,7 +7285,7 @@ impl SessionManager {
             .cloned()
           else {
             self.hide_foreground_slot(app, next_seq, &mut locked).await;
-            locked.notice = Some("账号归属核对失败，已回到管理页".to_string());
+            locked.notice = Some("Verifikasi kepemilikan akun gagal, kembali ke halaman manajemen".to_string());
             return Ok(Self::snapshot_from_locked(&locked));
           };
 
@@ -7353,7 +7361,7 @@ impl SessionManager {
               locked.store.last_committed = Some(key.clone());
               if let Err(err) = save_store_atomic(&locked.store_path, &locked.store) {
                 locked.store.last_committed = prev_last;
-                locked.notice = Some(format!("提交账号记录写盘失败: {err}"));
+                locked.notice = Some(format!("Gagal menyimpan catatan akun ke disk: {err}"));
                 DesktopSwitchPlan::Abort(Self::snapshot_from_locked(&locked))
               } else {
                 locked
@@ -7483,16 +7491,16 @@ impl SessionManager {
       let account_record = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，已停留在管理页".to_string());
+          return Err("Terdapat konflik kepemilikan UUID, tetap berada di halaman manajemen".to_string());
         }
         let spec = resolve_provider(&key.provider_id)
-          .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+          .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
         if !spec.info.enabled {
-          return Err(format!("{} 尚未开放应用内嵌", spec.info.name));
+          return Err(format!("{} belum mendukung penyematan dalam aplikasi", spec.info.name));
         }
         if locked.store.pending_cleanup.contains(&key) {
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
-          locked.notice = Some("该账号正在清理本地资料，请稍后重试或重新创建".to_string());
+          locked.notice = Some("Akun ini sedang membersihkan data lokal, silakan coba lagi nanti atau buat ulang".to_string());
           return Ok(Self::snapshot_from_locked(&locked));
         }
         let Some(acc) = locked
@@ -7503,7 +7511,7 @@ impl SessionManager {
           .cloned()
         else {
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
-          locked.notice = Some("账号归属核对失败，已回到管理页".to_string());
+          locked.notice = Some("Verifikasi kepemilikan akun gagal, kembali ke halaman manajemen".to_string());
           return Ok(Self::snapshot_from_locked(&locked));
         };
         platform::parse_account_proxy(acc.proxy_url.as_deref().unwrap_or_default())?;
@@ -7534,7 +7542,7 @@ impl SessionManager {
       .path_segments()
       .and_then(|mut segments| segments.rfind(|s| !s.is_empty()))
       .filter(|s| !s.is_empty())
-      .unwrap_or("下载文件")
+      .unwrap_or("File unduhan")
       .to_string()
   }
 
@@ -7614,7 +7622,7 @@ impl SessionManager {
               id: download_id,
               filename,
               status: "failed",
-              error: Some("下载未完成或已取消".to_string()),
+              error: Some("Unduhan belum selesai atau dibatalkan".to_string()),
             },
           );
         }
@@ -7760,8 +7768,8 @@ impl SessionManager {
 
       let popup_title = url
         .host_str()
-        .map(|h| format!("登录认证 · {h}"))
-        .unwrap_or_else(|| "登录认证".to_string());
+        .map(|h| format!("Autentikasi Login · {h}"))
+        .unwrap_or_else(|| "Autentikasi Login".to_string());
 
       let popup_mgr_dl = Arc::clone(&mgr_for_popup_dl);
       let popup_app_dl = app_for_popup_dl.clone();
@@ -7799,7 +7807,7 @@ impl SessionManager {
           NavigationDecision::AllowHttps => {
             if let Some(host) = nav_url.host_str() {
               if let Some(pw) = app_popup_nav.get_webview_window(&popup_label_for_close) {
-                let _ = pw.set_title(&format!("登录认证 · {host}"));
+                let _ = pw.set_title(&format!("Autentikasi Login · {host}"));
               }
             }
             true
@@ -7954,7 +7962,7 @@ impl SessionManager {
     alive_flag: &Arc<AtomicBool>,
     load_gen: &Arc<AtomicU64>,
   ) -> Result<(), String> {
-    let main_win = app.get_window("main").ok_or_else(|| "主窗口不存在".to_string())?;
+    let main_win = app.get_window("main").ok_or_else(|| "Jendela utama tidak ditemukan".to_string())?;
     let (init_pos, init_size) = Self::initial_hidden_child_rect(&main_win);
     #[cfg(windows)]
     let retry_until = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -7966,13 +7974,13 @@ impl SessionManager {
           return Ok(());
         }
         let spec = resolve_provider(&key.provider_id)
-          .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+          .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
         let account = locked
           .store
           .accounts
           .iter()
           .find(|account| account.provider_id == key.provider_id && account.uuid == key.uuid)
-          .ok_or_else(|| "账号不存在，已阻止加载".to_string())?;
+          .ok_or_else(|| "Akun tidak ditemukan, pemuatan dibatalkan".to_string())?;
         (
           platform::parse_account_proxy(account.proxy_url.as_deref().unwrap_or_default())?,
           account.timezone.clone(),
@@ -8021,11 +8029,11 @@ impl SessionManager {
         #[cfg(windows)]
         Err(err) if platform::windows_webview_options_in_use(&err) => {
           if tokio::time::Instant::now() >= retry_until {
-            return Err("该账号的旧 WebView2 会话尚未退出，请稍后重新打开账号".to_string());
+            return Err("Sesi WebView2 lama untuk akun ini belum ditutup, silakan buka kembali nanti".to_string());
           }
           tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         }
-        Err(err) => return Err(format!("创建独立账号视图失败: {err}")),
+        Err(err) => return Err(format!("Gagal membuat tampilan akun terpisah: {err}")),
       }
     }
   }
@@ -8048,16 +8056,16 @@ impl SessionManager {
         return Ok(());
       }
       let spec = resolve_provider(&key.provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
       let account = locked
         .store
         .accounts
         .iter()
         .find(|account| account.provider_id == key.provider_id && account.uuid == key.uuid)
-        .ok_or_else(|| "账号不存在，已阻止加载".to_string())?;
+        .ok_or_else(|| "Akun tidak ditemukan, pemuatan dibatalkan".to_string())?;
       let proxy_url = platform::parse_account_proxy(account.proxy_url.as_deref().unwrap_or_default())?;
       let timezone = account.timezone.clone();
-      let uuid = Uuid::parse_str(&key.uuid).map_err(|err| format!("非法 UUID: {err}"))?;
+      let uuid = Uuid::parse_str(&key.uuid).map_err(|err| format!("UUID tidak valid: {err}"))?;
       let profile_dir = locked.app_data_dir.join("profiles").join(&key.uuid);
       (proxy_url, timezone, uuid, profile_dir, spec.info.entry_url)
     };
@@ -8085,7 +8093,7 @@ impl SessionManager {
               &app,
               key,
               view_instance_id,
-              "页面加载失败，请检查该账号的代理地址和连接",
+              "Gagal memuat halaman, silakan periksa alamat proxy dan koneksi akun ini",
             )
             .await;
         });
@@ -8123,7 +8131,7 @@ impl SessionManager {
                 &app,
                 key,
                 view_instance_id,
-                "页面加载失败，请检查该账号的代理地址和连接",
+                "Gagal memuat halaman, silakan periksa alamat proxy dan koneksi akun ini",
               )
               .await;
             }
@@ -8135,7 +8143,7 @@ impl SessionManager {
 
     let entry_url = entry_url_str
       .parse()
-      .map_err(|err| format!("服务入口地址错误: {err}"))?;
+      .map_err(|err| format!("URL masuk layanan salah: {err}"))?;
     {
       let locked = self.inner.lock().await;
       if !Self::is_view_instance_valid(&locked, key, view_instance_id) {
@@ -8144,7 +8152,7 @@ impl SessionManager {
         return Ok(());
       }
     }
-    webview.navigate(entry_url).map_err(|err| format!("导航到服务入口失败: {err}"))?;
+    webview.navigate(entry_url).map_err(|err| format!("Gagal menavigasi ke URL masuk layanan: {err}"))?;
 
     if uses_proxy {
       let mgr = Arc::clone(self);
@@ -8156,7 +8164,7 @@ impl SessionManager {
           &app,
           key,
           view_instance_id,
-          "页面加载超时，请检查该账号的代理地址和连接",
+          "Waktu muat halaman habis, silakan periksa alamat proxy dan koneksi akun ini",
         )
         .await;
       });
@@ -8196,20 +8204,20 @@ impl SessionManager {
     view_instance_id: u64,
     is_cold_start: bool,
   ) -> Result<ManagerSnapshot, String> {
-    let parsed_uuid = Uuid::parse_str(&account.uuid).map_err(|e| format!("非法 UUID: {e}"))?;
+    let parsed_uuid = Uuid::parse_str(&account.uuid).map_err(|e| format!("UUID tidak valid: {e}"))?;
     let profile_dir = app_data_dir.join("profiles").join(&account.uuid);
 
     #[cfg(windows)]
     if is_cold_start && !profile_dir.exists() {
       let mut locked = self.inner.lock().await;
-      locked.notice = Some("上次已提交账号的 Windows WebView2 资料目录缺失，已停留在管理页".to_string());
+      locked.notice = Some("Direktori data Windows WebView2 untuk akun yang dikirim sebelumnya tidak ditemukan, tetap berada di halaman manajemen".to_string());
       return Ok(Self::snapshot_from_locked(&locked));
     }
     #[cfg(not(windows))]
     let _ = is_cold_start;
 
     #[cfg(windows)]
-    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("创建资料目录失败: {e}"))?;
+    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("Gagal membuat direktori data: {e}"))?;
 
     let webview_label = format!("account-{view_instance_id}");
     let alive_flag = Arc::new(AtomicBool::new(true));
@@ -8487,7 +8495,7 @@ impl SessionManager {
           locked.store.last_committed = prev_last;
           locked.active_slot = None;
           self.active_view_id.store(0, Ordering::SeqCst);
-          locked.notice = Some(format!("提交账号记录写盘失败，已回退管理页: {err}"));
+          locked.notice = Some(format!("Gagal menyimpan catatan akun ke disk, kembali ke halaman manajemen: {err}"));
           Self::apply_desktop_layout_locked(app, &locked);
           (Some(Self::snapshot_from_locked(&locked)), false, None)
         } else {
@@ -8563,7 +8571,7 @@ impl SessionManager {
         return Ok(());
       }
       if locked.store.pending_cleanup.contains(&key) {
-        return Err("账号资料正在清理".to_string());
+        return Err("Data akun sedang dibersihkan".to_string());
       }
       if !allow_evict_for_group
         && locked.store.settings.isolate_same_proxy_keep_alive
@@ -8581,7 +8589,7 @@ impl SessionManager {
       }
       if locked.warm_pool.len() >= MAX_WARM_DESKTOP_VIEWS {
         return if allow_evict_for_group {
-          Err("后台常驻窗口数已达上限，请减少当前群聊或活跃会话后重试".to_string())
+          Err("Jumlah jendela aktif di latar belakang telah mencapai batas maksimum, silakan kurangi obrolan grup atau sesi aktif lalu coba lagi".to_string())
         } else {
           Ok(())
         };
@@ -8589,11 +8597,11 @@ impl SessionManager {
       locked.app_data_dir.clone()
     };
 
-    let parsed_uuid = Uuid::parse_str(&account.uuid).map_err(|e| format!("非法 UUID: {e}"))?;
+    let parsed_uuid = Uuid::parse_str(&account.uuid).map_err(|e| format!("UUID tidak valid: {e}"))?;
     let profile_dir = app_data_dir.join("profiles").join(&account.uuid);
 
     #[cfg(windows)]
-    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("创建资料目录失败: {e}"))?;
+    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("Gagal membuat direktori data: {e}"))?;
 
     let view_instance_id = self.view_counter.fetch_add(1, Ordering::SeqCst);
     let webview_label = format!("account-{view_instance_id}");
@@ -8785,7 +8793,7 @@ impl SessionManager {
       Ok(c) => c,
       Err(err) => {
         let mut locked = self.inner.lock().await;
-        locked.notice = Some(format!("检测移动端 WebView 独立容器能力失败: {err}"));
+        locked.notice = Some(format!("Gagal memeriksa kemampuan wadah terpisah WebView seluler: {err}"));
         return Ok(Self::snapshot_from_locked(&locked));
       }
     };
@@ -8793,16 +8801,16 @@ impl SessionManager {
     if !caps.multi_profile_supported {
       let mut locked = self.inner.lock().await;
       #[cfg(target_os = "ios")]
-      let msg = "当前系统 WKWebView 不支持独立会话隔离（需 iOS 17+）";
+      let msg = "WKWebView sistem saat ini tidak mendukung isolasi sesi terpisah (memerlukan iOS 17+)";
       #[cfg(not(target_os = "ios"))]
-      let msg = "当前设备系统 WebView 不支持 MULTI_PROFILE 多资料隔离，请先更新 Android System WebView 后重试";
+      let msg = "WebView sistem perangkat saat ini tidak mendukung isolasi multi-profil MULTI_PROFILE, silakan perbarui Android System WebView terlebih dahulu lalu coba lagi";
       locked.notice = Some(msg.to_string());
       return Ok(Self::snapshot_from_locked(&locked));
     }
 
     if is_cold_start && !caps.profile_names.iter().any(|n| n == &account.uuid) {
       let mut locked = self.inner.lock().await;
-      locked.notice = Some("上次已提交账号的系统 Profile 已丢失，已停留在管理页".to_string());
+      locked.notice = Some("Profil sistem untuk akun yang dikirim sebelumnya hilang, tetap berada di halaman manajemen".to_string());
       return Ok(Self::snapshot_from_locked(&locked));
     }
 
@@ -8817,7 +8825,7 @@ impl SessionManager {
         return Ok(Self::snapshot_from_locked(&locked));
       }
       let spec = resolve_provider(&account.provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Konfigurasi layanan tidak ditemukan".to_string())?;
       locked.active_slot = Some(ActiveSessionSlot {
         account_key: key,
         view_instance_id,
@@ -8851,7 +8859,7 @@ impl SessionManager {
       let mut locked = self.inner.lock().await;
       if self.current_seq.load(Ordering::SeqCst) == expected_seq {
         locked.active_slot = None;
-        locked.notice = Some(format!("打开独立会话页面失败: {err}"));
+        locked.notice = Some(format!("Gagal membuka halaman sesi terpisah: {err}"));
       }
       return Ok(Self::snapshot_from_locked(&locked));
     }
@@ -9167,7 +9175,7 @@ impl SessionManager {
         locked.pending_external_auth = None;
       }
       locked.notice = Some(
-        "Google OAuth 按政策禁止内嵌 WebView，请使用邮箱、手机号登录，或点击账号设置使用「导入 Cookie」载入系统浏览器登录态"
+        "Kebijakan Google OAuth melarang login di dalam WebView tersemat; silakan masuk menggunakan email/nomor HP, atau klik Pengaturan Akun lalu gunakan 'Impor Cookie' untuk memuat sesi login browser sistem"
           .to_string(),
       );
       Some(Self::snapshot_from_locked(&locked))
@@ -9474,7 +9482,7 @@ impl SessionManager {
                   if !probe.display_name.is_empty() {
                     Some(probe.display_name)
                   } else if consecutive_auth_ticks >= 3 {
-                    Some("已登录账号".to_string())
+                    Some("Akun Sudah Masuk".to_string())
                   } else {
                     None
                   }
@@ -9811,7 +9819,7 @@ impl SessionManager {
       .iter_mut()
       .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)?;
 
-    let revert_placeholder = target.auto_alias && target.alias == "已登录账号";
+    let revert_placeholder = target.auto_alias && target.alias == "Akun Sudah Masuk";
     let store_changed = revert_placeholder
       || !(target.auth_state == AuthState::LoggedOut
         && target.quota_detail.is_none()
@@ -9827,7 +9835,7 @@ impl SessionManager {
     if store_changed {
       target.auth_state = AuthState::LoggedOut;
       if revert_placeholder {
-        target.alias = "待登录账号".to_string();
+        target.alias = "Akun Belum Masuk".to_string();
       }
       target.quota_detail = None;
       target.quota_text = None;
@@ -10036,8 +10044,8 @@ impl SessionManager {
       } else if let Some(raw_soft) = soft_identity_opt {
         let cleaned = raw_soft.trim();
         if !cleaned.is_empty() && cleaned.len() <= 80 {
-          let should_apply_soft = target.alias == "待登录账号"
-            || (cleaned != "已登录账号" && target.alias != cleaned);
+          let should_apply_soft = target.alias == "Akun Belum Masuk"
+            || (cleaned != "Akun Sudah Masuk" && target.alias != cleaned);
           if should_apply_soft {
             target.alias = cleaned.to_string();
             alias_updated = Some(cleaned.to_string());
@@ -10064,9 +10072,19 @@ impl SessionManager {
     if let Some(qt) = quota_text_opt {
       let cleaned_qt = qt.trim();
       if !cleaned_qt.is_empty() && cleaned_qt.len() <= 60 {
-        let is_placeholder = cleaned_qt == "额度充足" || cleaned_qt == "正在同步额度…";
+        let is_placeholder = matches!(
+          cleaned_qt,
+          "Kuota cukup" | "Menyinkronkan kuota…" | "额度充足" | "正在同步额度…"
+        );
         let should_overwrite = match (&target.quota_text, is_placeholder) {
-          (Some(existing), true) if existing != "额度充足" && existing != "正在同步额度…" => false,
+          (Some(existing), true)
+            if !matches!(
+              existing.as_str(),
+              "Kuota cukup" | "Menyinkronkan kuota…" | "额度充足" | "正在同步额度…"
+            ) =>
+          {
+            false
+          }
           (Some(existing), _) if existing == cleaned_qt && target.quota_percent == quota_pct_opt => false,
           _ => true,
         };
@@ -10218,7 +10236,7 @@ impl SessionManager {
           .iter()
           .any(|e| e.account_key() == key)
         {
-          return Err("所选 API/CLI 成员不存在或已被移除".to_string());
+          return Err("Anggota API/CLI yang dipilih tidak ada atau telah dihapus".to_string());
         }
         members.push(key);
         continue;
@@ -10229,15 +10247,15 @@ impl SessionManager {
         .iter()
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
       else {
-        return Err("所选账号不存在或已被移除".to_string());
+        return Err("Akun yang dipilih tidak ada atau telah dihapus".to_string());
       };
       if acc.auth_state == AuthState::LoggedOut {
-        return Err(format!("账号「{}」已退出登录，不能加入群聊", acc.alias));
+        return Err(format!("Akun \"{}\" sudah keluar, tidak dapat bergabung ke obrolan grup", acc.alias));
       }
       let already_member = allowed_existing.is_some_and(|ex| ex.contains(&key));
       if !already_member && !Self::is_account_group_eligible(acc, now) {
         return Err(format!(
-          "账号「{}」尚未完成有效登录（或登录态已过期）",
+          "Akun \"{}\" belum menyelesaikan login yang valid (atau sesi login telah kedaluwarsa)",
           acc.alias
         ));
       }
@@ -10245,10 +10263,10 @@ impl SessionManager {
     }
 
     if members.is_empty() {
-      return Err("请至少选择 1 个可用成员".to_string());
+      return Err("Pilih setidaknya 1 anggota yang tersedia".to_string());
     }
     if members.len() > MAX_GROUP_MEMBERS {
-      return Err(format!("单个群聊最多支持 {} 个成员", MAX_GROUP_MEMBERS));
+      return Err(format!("Satu obrolan grup mendukung maksimal {} anggota", MAX_GROUP_MEMBERS));
     }
     Ok(members)
   }
@@ -10257,8 +10275,8 @@ impl SessionManager {
     #[cfg(desktop)]
     if let Some(main_win) = app.get_window("main") {
       let title = match group_name {
-        Some(name) if !name.trim().is_empty() => format!("{APP_TITLE} · 群聊 · {}", name.trim()),
-        _ => format!("{APP_TITLE} · 群聊"),
+        Some(name) if !name.trim().is_empty() => format!("{APP_TITLE} · Obrolan Grup · {}", name.trim()),
+        _ => format!("{APP_TITLE} · Obrolan Grup"),
       };
       let _ = main_win.set_title(&title);
     }
@@ -10495,7 +10513,7 @@ impl SessionManager {
             .iter()
             .find(|g| &g.id == gid)
             .cloned()
-            .ok_or_else(|| "未找到对应的群聊".to_string())?;
+            .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
           Some(found)
         }
         None => locked.store.group_chats.first().cloned(),
@@ -10521,10 +10539,10 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let clean_name = name.trim();
     if clean_name.is_empty() {
-      return Err("群聊名称不能为空".to_string());
+      return Err("Nama obrolan grup tidak boleh kosong".to_string());
     }
     if clean_name.chars().count() > 32 {
-      return Err("群聊名称不能超过 32 个字".to_string());
+      return Err("Nama obrolan grup tidak boleh lebih dari 32 karakter".to_string());
     }
 
     let next_seq = self.current_seq.fetch_add(1, Ordering::SeqCst) + 1;
@@ -10572,10 +10590,10 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let clean_name = name.trim();
     if clean_name.is_empty() {
-      return Err("群聊名称不能为空".to_string());
+      return Err("Nama obrolan grup tidak boleh kosong".to_string());
     }
     if clean_name.chars().count() > 32 {
-      return Err("群聊名称不能超过 32 个字".to_string());
+      return Err("Nama obrolan grup tidak boleh lebih dari 32 karakter".to_string());
     }
 
     let (snap, active_name) = {
@@ -10585,7 +10603,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
       let existing_members = locked.store.group_chats[idx].members.clone();
       let valid_members =
         Self::normalize_group_members(&locked, members, Some(&existing_members))?;
@@ -10649,7 +10667,7 @@ impl SessionManager {
         continue;
       }
       if clean_skills.len() >= 30 {
-        return Err("单个群聊最多支持 30 个共享技能".to_string());
+        return Err("Satu obrolan grup mendukung maksimal 30 keterampilan bersama".to_string());
       }
       let id = if sk.id.trim().is_empty() || seen_ids.contains(sk.id.trim()) {
         Uuid::new_v4().hyphenated().to_string()
@@ -10672,7 +10690,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
     let members = locked.store.group_chats[idx].members.clone();
 
     let mut clean_roles: Vec<GroupMemberRole> = Vec::new();
@@ -10725,7 +10743,7 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let clean_snippet = snippet.trim();
     if clean_snippet.is_empty() {
-      return Err("沉淀内容不能为空".to_string());
+      return Err("Konten ringkasan tidak boleh kosong".to_string());
     }
 
     let mut locked = self.inner.lock().await;
@@ -10734,7 +10752,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
 
     let prev = locked.store.group_chats[idx].shared_context.clone();
     let combined = if prev.trim().is_empty() {
@@ -10775,7 +10793,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
       let removed = locked.store.group_chats.remove(idx);
       if let Err(err) = save_store_atomic(&locked.store_path, &locked.store) {
         locked.store.group_chats.insert(idx, removed);
@@ -10875,14 +10893,14 @@ impl SessionManager {
   }
 
   pub async fn delete_external_agent(&self, id: String) -> Result<ManagerSnapshot, String> {
-    let norm_id = normalize_uuid(&id).ok_or_else(|| "外部成员 ID 格式非法".to_string())?;
+    let norm_id = normalize_uuid(&id).ok_or_else(|| "Format ID anggota eksternal tidak valid".to_string())?;
     let mut locked = self.inner.lock().await;
     let pos = locked
       .store
       .external_agents
       .iter()
       .position(|e| e.id == norm_id)
-      .ok_or_else(|| "未找到对应的外部成员".to_string())?;
+      .ok_or_else(|| "Anggota eksternal tidak ditemukan".to_string())?;
     let removed_key = locked.store.external_agents[pos].account_key();
     let prev_agents = locked.store.external_agents.clone();
     let prev_groups = locked.store.group_chats.clone();
@@ -10921,7 +10939,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
     let prev_mode = locked.store.group_chats[idx].workflow_mode;
     let prev_hops = locked.store.group_chats[idx].max_relay_hops;
     locked.store.group_chats[idx].workflow_mode = workflow_mode;
@@ -10941,7 +10959,7 @@ impl SessionManager {
     group_id: String,
     member: AccountKey,
   ) -> Result<ManagerSnapshot, String> {
-    let norm_uuid = normalize_uuid(&member.uuid).ok_or_else(|| "成员标识格式非法".to_string())?;
+    let norm_uuid = normalize_uuid(&member.uuid).ok_or_else(|| "Format ID anggota tidak valid".to_string())?;
     let target_key = AccountKey {
       provider_id: member.provider_id,
       uuid: norm_uuid,
@@ -10952,7 +10970,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
     let prev_bindings = locked.store.group_chats[idx].thread_bindings.clone();
     locked.store.group_chats[idx]
       .thread_bindings
@@ -11005,7 +11023,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
     let prev = std::mem::take(&mut locked.store.group_chats[idx].messages);
     if let Err(err) = save_store_atomic(&locked.store_path, &locked.store) {
       locked.store.group_chats[idx].messages = prev;
@@ -11029,14 +11047,14 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
     if locked.store.group_chats[idx].messages.iter().any(|m| {
       matches!(
         m.status,
         GroupReplyStatus::Queued | GroupReplyStatus::Sending | GroupReplyStatus::Streaming
       )
     }) {
-      return Err("有成员正在回复，请等待完成后再开启新话题".to_string());
+      return Err("Ada anggota yang sedang membalas, harap tunggu hingga selesai sebelum memulai topik baru".to_string());
     }
     let prev_msgs = std::mem::take(&mut locked.store.group_chats[idx].messages);
     let prev_bindings = std::mem::take(&mut locked.store.group_chats[idx].thread_bindings);
@@ -11100,7 +11118,7 @@ impl SessionManager {
       return "OpenAI API".to_string();
     }
     if channel_pid.is_cli() {
-      return "本地 CLI".to_string();
+      return "CLI Lokal".to_string();
     }
     resolve_provider(channel_pid)
       .map(|s| s.info.short_name)
@@ -11125,7 +11143,7 @@ impl SessionManager {
 
     if channel_members.is_empty() {
       return Err(format!(
-        "渠道「{channel_label}」下暂无可用且未登录失效的成员"
+        "Tidak ada anggota yang tersedia dan belum kedaluwarsa login di kanal \"{channel_label}\""
       ));
     }
 
@@ -11219,7 +11237,7 @@ impl SessionManager {
 
     if usable.is_empty() {
       return Err(format!(
-        "渠道「{channel_label}」下所有账号额度已耗尽或待授权，请切换其他渠道或处理授权"
+        "Semua akun di kanal \"{channel_label}\" kuotanya habis atau menunggu otorisasi, silakan ganti kanal lain atau selesaikan otorisasi"
       ));
     }
 
@@ -11307,7 +11325,7 @@ impl SessionManager {
     };
 
     if has_inline_mentions && explicit_targets.is_empty() {
-      return Err("指定的 @成员当前未登录或不可用，请重新选择".to_string());
+      return Err("Anggota @ yang dipilih belum masuk atau tidak tersedia, silakan pilih ulang".to_string());
     }
 
     let mut parsed_channels: Vec<ProviderId> = Vec::new();
@@ -11347,7 +11365,7 @@ impl SessionManager {
 
     if explicit_targets.is_empty() && auto_targets.is_empty() {
       if !requested_keys.is_empty() {
-        return Err("指定的 @成员当前未登录或不可用，请重新选择".to_string());
+        return Err("Anggota @ yang dipilih belum masuk atau tidak tersedia, silakan pilih ulang".to_string());
       }
       return Ok(
         eligible_members
@@ -11376,34 +11394,34 @@ impl SessionManager {
     #[cfg(not(desktop))]
     {
       let _ = (app, group_id, content, target_members, auto_channels);
-      Err("群聊功能暂仅支持桌面端".to_string())
+      Err("Fitur obrolan grup sementara hanya mendukung versi desktop".to_string())
     }
 
     #[cfg(desktop)]
     {
       let trimmed = content.trim().to_string();
       if trimmed.is_empty() {
-        return Err("发送内容不能为空".to_string());
+        return Err("Konten pesan tidak boleh kosong".to_string());
       }
       if trimmed.chars().count() > 4000 {
-        return Err("单条群聊消息不能超过 4000 字".to_string());
+        return Err("Satu pesan obrolan grup tidak boleh lebih dari 4000 karakter".to_string());
       }
 
       let (snap, user_msg_id, workflow_mode, dispatch_jobs) = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，请先处理冲突后再发消息".to_string());
+          return Err("Terdapat konflik kepemilikan UUID, harap selesaikan konflik sebelum mengirim pesan".to_string());
         }
         let g_idx = locked
           .store
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
 
         let eligible_members = Self::collect_group_eligible_members_locked(&locked, g_idx);
         if eligible_members.is_empty() {
-          return Err("没有可接收消息的可用成员（请检查成员登录或配置状态）".to_string());
+          return Err("Tidak ada anggota yang tersedia untuk menerima pesan (harap periksa status login atau konfigurasi anggota)".to_string());
         }
 
         let ts = now_ms();
@@ -11425,7 +11443,7 @@ impl SessionManager {
           id: user_id.clone(),
           role: "user".to_string(),
           sender: None,
-          sender_name: "我".to_string(),
+          sender_name: "Saya".to_string(),
           content: trimmed.clone(),
           created_at_ms: ts,
           status: GroupReplyStatus::Done,
@@ -11441,11 +11459,11 @@ impl SessionManager {
         for (offset, (member_key, alias, auto_ch)) in target_accounts.into_iter().enumerate() {
           let stage_label = if workflow_mode == GroupWorkflowMode::Review && total_targets >= 2 {
             if offset == 0 {
-              Some("方案初稿".to_string())
+              Some("Draf Awal".to_string())
             } else if offset + 1 == total_targets && total_targets >= 3 {
-              Some("综合定稿".to_string())
+              Some("Finalisasi Gabungan".to_string())
             } else {
-              Some("交叉评审".to_string())
+              Some("Tinjauan Silang".to_string())
             }
           } else {
             None
@@ -11714,7 +11732,7 @@ impl SessionManager {
     #[cfg(not(desktop))]
     {
       let _ = (app, group_id, msg_id);
-      Err("群聊功能暂仅支持桌面端".to_string())
+      Err("Fitur obrolan grup sementara hanya mendukung versi desktop".to_string())
     }
 
     #[cfg(desktop)]
@@ -11722,31 +11740,31 @@ impl SessionManager {
       let (snap, member_key, user_msg_id, raw_content, stage_label, hop_depth, auto_ch) = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，请先处理冲突后再重试".to_string());
+          return Err("Terdapat konflik kepemilikan UUID, harap selesaikan konflik sebelum mencoba ulang".to_string());
         }
         let g_idx = locked
           .store
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
         let msg_idx = locked.store.group_chats[g_idx]
           .messages
           .iter()
           .position(|m| m.id == msg_id && m.role == "assistant")
-          .ok_or_else(|| "未找到可重试的回复消息".to_string())?;
+          .ok_or_else(|| "Pesan balasan yang dapat dicoba ulang tidak ditemukan".to_string())?;
 
         let target_msg = &locked.store.group_chats[g_idx].messages[msg_idx];
         if !matches!(
           target_msg.status,
           GroupReplyStatus::Error | GroupReplyStatus::NeedsAuth
         ) {
-          return Err("仅支持对失败或待授权的消息点击重试".to_string());
+          return Err("Hanya mendukung coba ulang untuk pesan yang gagal atau menunggu otorisasi".to_string());
         }
         let member_key = target_msg
           .sender
           .clone()
-          .ok_or_else(|| "找不到该消息对应的成员".to_string())?;
+          .ok_or_else(|| "Anggota untuk pesan ini tidak ditemukan".to_string())?;
         let stage_label = target_msg.stage_label.clone();
         let hop_depth = target_msg.hop_depth;
         let auto_ch = target_msg
@@ -11772,7 +11790,7 @@ impl SessionManager {
             })
         };
         if !member_available {
-          return Err("该成员当前未登录或配置不可用，请先检查成员状态".to_string());
+          return Err("Anggota ini belum masuk atau konfigurasinya tidak tersedia, silakan periksa status anggota terlebih dahulu".to_string());
         }
 
         let (user_msg_id, raw_content) = locked.store.group_chats[g_idx].messages[..msg_idx]
@@ -11780,7 +11798,7 @@ impl SessionManager {
           .rev()
           .find(|m| m.role == "user" && !m.content.trim().is_empty())
           .map(|m| (m.id.clone(), m.content.clone()))
-          .ok_or_else(|| "找不到对应的原始提问消息，请重新发送".to_string())?;
+          .ok_or_else(|| "Pesan pertanyaan asli tidak ditemukan, silakan kirim ulang".to_string())?;
 
         let msg_mut = &mut locked.store.group_chats[g_idx].messages[msg_idx];
         let prev_status = msg_mut.status;
@@ -11843,7 +11861,7 @@ impl SessionManager {
     #[cfg(not(desktop))]
     {
       let _ = (app, group_id, msg_id);
-      Err("群聊功能暂仅支持桌面端".to_string())
+      Err("Fitur obrolan grup sementara hanya mendukung versi desktop".to_string())
     }
 
     #[cfg(desktop)]
@@ -11851,33 +11869,33 @@ impl SessionManager {
       let (member_key, raw_user_content, app_data_dir) = {
         let locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，请先处理冲突后再同步".to_string());
+          return Err("Terdapat konflik kepemilikan UUID, harap selesaikan konflik sebelum menyinkronkan".to_string());
         }
         let g_idx = locked
           .store
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
         let msg_idx = locked.store.group_chats[g_idx]
           .messages
           .iter()
           .position(|m| m.id == msg_id && m.role == "assistant")
-          .ok_or_else(|| "未找到可同步的回复消息".to_string())?;
+          .ok_or_else(|| "Pesan balasan yang dapat disinkronkan tidak ditemukan".to_string())?;
 
         let target_msg = &locked.store.group_chats[g_idx].messages[msg_idx];
         if matches!(
           target_msg.status,
           GroupReplyStatus::Queued | GroupReplyStatus::Sending | GroupReplyStatus::Streaming
         ) {
-          return Err("该消息仍在生成中，请稍候".to_string());
+          return Err("Pesan ini masih dalam proses pembuatan, harap tunggu".to_string());
         }
         let member_key = target_msg
           .sender
           .clone()
-          .ok_or_else(|| "找不到该消息对应的成员".to_string())?;
+          .ok_or_else(|| "Anggota untuk pesan ini tidak ditemukan".to_string())?;
         if member_key.provider_id.is_external() {
-          return Err("API/CLI 成员不支持从页面同步，请使用重试".to_string());
+          return Err("Anggota API/CLI tidak mendukung sinkronisasi dari halaman, silakan gunakan coba ulang".to_string());
         }
         let member_available = locked
           .store
@@ -11889,7 +11907,7 @@ impl SessionManager {
               && resolve_provider(&acc.provider_id).is_some_and(|s| s.info.enabled)
           });
         if !member_available {
-          return Err("该成员当前未登录或配置不可用，请先检查成员状态".to_string());
+          return Err("Anggota ini belum masuk atau konfigurasinya tidak tersedia, silakan periksa status anggota terlebih dahulu".to_string());
         }
         let raw_user_content = locked.store.group_chats[g_idx].messages[..msg_idx]
           .iter()
@@ -11917,7 +11935,7 @@ impl SessionManager {
       let sync_js = build_group_sync_latest_js(&adapter, &raw_user_content);
       let res = Self::eval_json_callback(&wv, &sync_js)
         .await
-        .ok_or_else(|| "读取该账号页面内容超时，请前往原生页面确认后重试".to_string())?;
+        .ok_or_else(|| "Waktu membaca konten halaman akun ini habis, silakan periksa di halaman asli lalu coba lagi".to_string())?;
       let raw_text = res
         .get("text")
         .and_then(|v| v.as_str())
@@ -11935,7 +11953,7 @@ impl SessionManager {
           .get("error")
           .and_then(|v| v.as_str())
           .filter(|s| !s.trim().is_empty())
-          .unwrap_or("暂未从该账号原生页面读取到有效回复，请前往页面确认后再同步");
+          .unwrap_or("Belum ada balasan valid yang terbaca dari halaman asli akun ini, silakan periksa di halaman tersebut sebelum menyinkronkan");
         return Err(err_hint.to_string());
       }
 
@@ -11946,12 +11964,12 @@ impl SessionManager {
           .group_chats
           .iter_mut()
           .find(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "Obrolan grup tidak ditemukan".to_string())?;
         let m = g
           .messages
           .iter_mut()
           .find(|m| m.id == msg_id && m.role == "assistant")
-          .ok_or_else(|| "未找到可同步的回复消息".to_string())?;
+          .ok_or_else(|| "Pesan balasan yang dapat disinkronkan tidak ditemukan".to_string())?;
         let prev_status = m.status;
         let prev_content = std::mem::replace(&mut m.content, final_text);
         let prev_error = m.error.take();
@@ -12074,10 +12092,10 @@ impl SessionManager {
           .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
           .cloned()
         else {
-          return Err("账号不存在或已被移除".to_string());
+          return Err("Akun tidak ada atau telah dihapus".to_string());
         };
         if acc.auth_state == AuthState::LoggedOut {
-          return Err("该账号当前处于未登录状态，请先前往登录".to_string());
+          return Err("Akun ini belum masuk, silakan masuk terlebih dahulu".to_string());
         }
         Some(acc)
       }
@@ -12098,10 +12116,10 @@ impl SessionManager {
           .iter()
           .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
         else {
-          return Err("账号已被移除".to_string());
+          return Err("Akun telah dihapus".to_string());
         };
         if acc.auth_state == AuthState::LoggedOut {
-          return Err("该账号未登录或会话已失效，请前往原生页面重新登录".to_string());
+          return Err("Akun ini belum masuk atau sesi telah kedaluwarsa, silakan masuk ulang di halaman asli".to_string());
         }
         if let Some(entry) = locked.warm_pool.get_mut(key) {
           if entry.paint_ready {
@@ -12117,7 +12135,7 @@ impl SessionManager {
       tokio::time::sleep(std::time::Duration::from_millis(250)).await;
     }
 
-    Err("成员页面加载超时，请切换至该账号页确认状态".to_string())
+    Err("Waktu muat halaman anggota habis, silakan buka halaman akun tersebut untuk memeriksa status".to_string())
   }
 
   #[cfg(desktop)]
@@ -12319,7 +12337,7 @@ impl SessionManager {
         .iter()
         .find(|e| e.account_key() == *key)
         .cloned()
-        .ok_or_else(|| "API/CLI 成员不存在或已被移除".to_string())?;
+        .ok_or_else(|| "Anggota API/CLI tidak ada atau telah dihapus".to_string())?;
       return Ok(match ext.kind {
         ExternalAgentKind::OpenaiApi => ResolvedMemberTransport::OpenAiApi { agent: ext },
         ExternalAgentKind::LocalCli => ResolvedMemberTransport::LocalCli { agent: ext },
@@ -13330,7 +13348,7 @@ impl SessionManager {
                   msg_id,
                   GroupReplyStatus::Error,
                   Some(String::new()),
-                  Some(Some("无法向该账号页面注入消息脚本".to_string())),
+                  Some(Some("Tidak dapat menyuntikkan skrip pesan ke halaman akun ini".to_string())),
                   true,
                 )
                 .await;
@@ -13355,7 +13373,7 @@ impl SessionManager {
         let err_msg = send_res
           .get("error")
           .and_then(|v| v.as_str())
-          .unwrap_or("向该账号发送消息失败")
+          .unwrap_or("Gagal mengirim pesan ke akun ini")
           .to_string();
         let final_status = if status_str == "logged_out" || status_str == "needs_auth" {
           self
@@ -13439,7 +13457,7 @@ impl SessionManager {
                 } else {
                   last_pushed_text
                 }),
-                Some(Some("页面视图已关闭或刷新，连接中断".to_string())),
+                Some(Some("Tampilan halaman ditutup atau dimuat ulang, koneksi terputus".to_string())),
                 true,
               )
               .await;
@@ -13479,7 +13497,7 @@ impl SessionManager {
                 msg_id,
                 GroupReplyStatus::Error,
                 Some(String::new()),
-                Some(Some("发送后页面仍在发送中未发出，请切换至该账号页面检查网络后重试".to_string())),
+                Some(Some("Pesan masih dalam status mengirim setelah dikirim, silakan buka halaman akun tersebut untuk memeriksa jaringan lalu coba lagi".to_string())),
                 true,
               )
               .await;
@@ -13535,7 +13553,7 @@ impl SessionManager {
                 GroupReplyStatus::NeedsAuth,
                 Some(final_text),
                 Some(Some(
-                  err_opt.unwrap_or_else(|| "检测到授权确认弹窗，请前往该账号页面点击允许".to_string()),
+                  err_opt.unwrap_or_else(|| "Pop-up konfirmasi otorisasi terdeteksi, silakan buka halaman akun tersebut dan klik izinkan".to_string()),
                 )),
                 true,
               )
@@ -13557,7 +13575,7 @@ impl SessionManager {
                 msg_id,
                 GroupReplyStatus::Error,
                 Some(final_text),
-                Some(Some(err_opt.unwrap_or_else(|| "生成回复失败".to_string()))),
+                Some(Some(err_opt.unwrap_or_else(|| "Gagal membuat balasan".to_string()))),
                 true,
               )
               .await;
@@ -13665,7 +13683,7 @@ impl SessionManager {
         msg_id,
         GroupReplyStatus::Error,
         Some(String::new()),
-        Some(Some("等待回复超时，请切换至该账号页面查看详情".to_string())),
+        Some(Some("Waktu tunggu balasan habis, silakan buka halaman akun tersebut untuk melihat detail".to_string())),
         true,
       )
       .await;
@@ -13732,7 +13750,7 @@ impl SessionManager {
 
         let format_with_body = |body: &str| -> String {
           if is_hark {
-            if stage_label.as_deref() == Some("综合定稿") {
+            if stage_label.as_deref() == Some("Finalisasi Gabungan") {
               format!(
                 "请结合以下待完善方案与修改建议，为我整理输出最终可直接落地的完整结论，请直接在回复正文完整输出内容，不要省略：\n{body}"
               )
@@ -13741,7 +13759,7 @@ impl SessionManager {
                 "以下是一份待完善的方案要点，请直接为我指出其中的漏洞、边界风险与遗漏并给出具体修改建议，请直接在回复正文完整输出内容，不要省略：\n{body}"
               )
             }
-          } else if stage_label.as_deref() == Some("综合定稿") {
+          } else if stage_label.as_deref() == Some("Finalisasi Gabungan") {
             format!("请结合以下初稿与审阅意见，整合输出最终可直接落地的完整结论：\n{body}")
           } else {
             format!("请检查以下初稿中的漏洞、边界风险与遗漏，并给出具体修正建议：\n{body}")
@@ -13754,7 +13772,7 @@ impl SessionManager {
         } else {
           let filename = format!("review-stage-{pos}.md");
           let attachment_note = if is_hark {
-            if stage_label.as_deref() == Some("综合定稿") {
+            if stage_label.as_deref() == Some("Finalisasi Gabungan") {
               format!(
                 "请完整阅读我附带的 `{filename}` 文档（内含前期方案与修改建议），为我整理输出最终可直接落地的完整结论，请直接在回复正文完整输出内容，不要省略。"
               )
@@ -13763,7 +13781,7 @@ impl SessionManager {
                 "请完整阅读我附带的 `{filename}` 文档（内含待完善的方案要点），直接为我指出其中的漏洞、边界风险与遗漏并给出具体修改建议，请直接在回复正文完整输出内容，不要省略。"
               )
             }
-          } else if stage_label.as_deref() == Some("综合定稿") {
+          } else if stage_label.as_deref() == Some("Finalisasi Gabungan") {
             format!(
               "请完整阅读附件 `{filename}` 中的初稿与审阅意见，整合输出最终可直接落地的完整结论。"
             )
@@ -13825,7 +13843,7 @@ impl SessionManager {
               rem_msg_id,
               GroupReplyStatus::Error,
               None,
-              Some(Some("前序评审阶段未完成，已中止后续流程".to_string())),
+              Some(Some("Tahap tinjauan sebelumnya belum selesai, proses lanjutan dihentikan".to_string())),
               true,
             )
             .await;
@@ -13850,7 +13868,7 @@ impl SessionManager {
   ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
     Box::pin(async move {
     let stage_hint = if hop_depth > 0 {
-      Some(format!("A2A 接力第 {hop_depth} 跳"))
+      Some(format!("Estafet A2A Langkah {hop_depth}"))
     } else {
       None
     };
@@ -13949,7 +13967,7 @@ impl SessionManager {
       let speaker_alias = Self::resolve_member_alias_locked(&locked, &actual_key)
         .unwrap_or_else(|| actual_key.uuid.chars().take(6).collect());
       let next_hop = hop_depth + 1;
-      let stage_label = format!("A2A 接力 #{next_hop}");
+      let stage_label = format!("Estafet A2A #{next_hop}");
       let mut next_visited = active_visited.clone();
       for k in &next_targets {
         if !next_visited.contains(k) {
@@ -14319,7 +14337,7 @@ mod tests {
           id: "msg-u-1".to_string(),
           role: "user".to_string(),
           sender: None,
-          sender_name: "我".to_string(),
+          sender_name: "Saya".to_string(),
           content: "@架构师-小明 @代码审查-小红 请评审".to_string(),
           created_at_ms: 100,
           status: GroupReplyStatus::Done,
@@ -14812,7 +14830,7 @@ mod tests {
       5_000,
     )
     .unwrap_err();
-    assert!(err.contains("耗尽") || err.contains("待授权"));
+    assert!(err.contains("habis") || err.contains("otorisasi"));
 
     drop(locked);
     let _ = std::fs::remove_dir_all(&temp_dir);
@@ -15038,14 +15056,14 @@ mod tests {
       &mut locked,
       k1.clone(),
       vid,
-      "页面出错，请检查代理或清理重登",
+      "Halaman bermasalah, silakan periksa proxy atau bersihkan cache lalu masuk ulang",
     )
     .expect("should emit snapshot on page error");
     assert_eq!(snap_err.account_errors.len(), 1);
     assert_eq!(snap_err.account_errors[0].uuid, k1.uuid);
     assert_eq!(
       snap_err.account_errors[0].message,
-      "页面出错，请检查代理或清理重登"
+      "Halaman bermasalah, silakan periksa proxy atau bersihkan cache lalu masuk ulang"
     );
 
     let eligible = SessionManager::collect_group_eligible_members_locked(&locked, 0);
@@ -15074,7 +15092,7 @@ mod tests {
       &mut locked,
       k1.clone(),
       vid,
-      "登录态异常，请退出或清理重登",
+      "Status login bermasalah, silakan keluar atau bersihkan cache lalu masuk ulang",
     )
     .expect("re-insert page error");
     let snap_logged_out = SessionManager::apply_logged_out_state_locked(&mut locked, &k1, vid)
@@ -15115,7 +15133,7 @@ mod tests {
     let mut acc = make_test_account(
       ProviderId::muse(),
       "00000000-0000-4000-8000-000000000903",
-      "待登录账号",
+      "Akun Belum Masuk",
     );
     acc.auto_alias = true;
     acc.auth_state = AuthState::Unknown;
@@ -15169,13 +15187,13 @@ mod tests {
       });
     }
 
-    // 1. Soft fallback updates alias to "已登录账号" while keeping auto_alias = true.
+    // 1. Soft fallback updates alias to "Akun Sudah Masuk" while keeping auto_alias = true.
     let (snap1, became_auth1, _, _) = SessionManager::apply_detected_metadata_locked(
       &mut locked,
       &key,
       vid,
       None,
-      Some("已登录账号".to_string()),
+      Some("Akun Sudah Masuk".to_string()),
       None,
       None,
       None,
@@ -15183,10 +15201,10 @@ mod tests {
     );
     assert!(became_auth1);
     assert!(snap1.is_some());
-    assert_eq!(locked.store.accounts[0].alias, "已登录账号");
+    assert_eq!(locked.store.accounts[0].alias, "Akun Sudah Masuk");
     assert!(locked.store.accounts[0].auto_alias);
 
-    // 2. Display name replaces generic "已登录账号" while still keeping auto_alias = true.
+    // 2. Display name replaces generic "Akun Sudah Masuk" while still keeping auto_alias = true.
     let (snap2, _, _, _) = SessionManager::apply_detected_metadata_locked(
       &mut locked,
       &key,
@@ -15218,14 +15236,14 @@ mod tests {
     assert_eq!(locked.store.accounts[0].alias, "alice@gmail.com");
     assert!(!locked.store.accounts[0].auto_alias);
 
-    // 4. Logout on a soft-fallback placeholder reverts "已登录账号" -> "待登录账号".
-    locked.store.accounts[0].alias = "已登录账号".to_string();
+    // 4. Logout on a soft-fallback placeholder reverts "Akun Sudah Masuk" -> "Akun Belum Masuk".
+    locked.store.accounts[0].alias = "Akun Sudah Masuk".to_string();
     locked.store.accounts[0].auto_alias = true;
     let snap_out = SessionManager::apply_logged_out_state_locked(&mut locked, &key, vid)
       .expect("logout should emit snapshot");
     let out_acc = &snap_out.accounts[0];
     assert_eq!(out_acc.auth_state, AuthState::LoggedOut);
-    assert_eq!(out_acc.alias, "待登录账号");
+    assert_eq!(out_acc.alias, "Akun Belum Masuk");
     assert!(out_acc.auto_alias);
 
     drop(locked);
