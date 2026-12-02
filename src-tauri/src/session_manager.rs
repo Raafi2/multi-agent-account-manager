@@ -2501,7 +2501,7 @@ fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, prompt_text: &
 
     const isUsableSendBtn = (b) => {
       if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
-      if (!isVisibleEl(b, 16, 16)) return false;
+      if (!isVisibleEl(b, 8, 8)) return false;
       const label = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.getAttribute('data-testid') || '') + ' ' + (b.innerText || '')).trim().toLowerCase();
       if (/stop|停止|attach|upload|voice|mic|record|menu|上传|附件|附加|语音|录音|听写|dictat|模型/.test(label)) return false;
       return true;
@@ -3177,6 +3177,72 @@ fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> String {
     const stillUnsent = !sentIntoDom && composerVal.length >= Math.min(20, promptNorm.length) && composerVal === promptNorm;
 
     const now = Date.now();
+    if (stillUnsent && activeComposer && (now - (job.startedAt || now)) >= 1400 && (now - (job.lastRetrySubmitAt || 0)) >= 2200) {
+      job.lastRetrySubmitAt = now;
+      try {
+        activeComposer.focus();
+        try {
+          activeComposer.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true, inputType: 'insertText', data: '' }));
+        } catch (_) {
+          activeComposer.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        const retryScopes = [];
+        const rForm = activeComposer.closest && activeComposer.closest('form');
+        if (rForm) retryScopes.push(rForm);
+        if (composerBar) retryScopes.push(composerBar);
+        let rCur = activeComposer.parentElement;
+        for (let d = 0; rCur && d < 6; d++) {
+          if (!retryScopes.includes(rCur)) retryScopes.push(rCur);
+          rCur = rCur.parentElement;
+        }
+        let clickedRetryBtn = false;
+        const retrySels = Array.isArray(adapter.sendButtonSelectors) ? adapter.sendButtonSelectors : [];
+        const allRetrySels = [...retrySels, 'button[type="submit"]', '[data-testid*="send" i]', 'button[aria-label*="Send" i]', 'button[aria-label*="发送"]'];
+        for (const sel of allRetrySels) {
+          if (!sel || clickedRetryBtn) continue;
+          for (const sc of retryScopes) {
+            try {
+              const btns = Array.from(sc.querySelectorAll(sel));
+              for (const b of btns) {
+                if (b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && isVisibleEl(b, 8, 8)) {
+                  const lbl = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.innerText || '')).toLowerCase();
+                  if (!/stop|停止|attach|upload|voice|mic|record|上传|附件/.test(lbl)) {
+                    b.click();
+                    clickedRetryBtn = true;
+                    break;
+                  }
+                }
+              }
+            } catch (_) {}
+            if (clickedRetryBtn) break;
+          }
+        }
+        if (!clickedRetryBtn && composerBar) {
+          try {
+            const svgBtns = Array.from(composerBar.querySelectorAll('button, [role="button"]')).filter((b) => {
+              if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || !isVisibleEl(b, 8, 8)) return false;
+              const lbl = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.innerText || '')).toLowerCase();
+              if (/stop|停止|attach|upload|voice|mic|record|plus|add|上传|附件|新建/.test(lbl)) return false;
+              return Boolean(b.querySelector('svg'));
+            });
+            if (svgBtns.length > 0) {
+              svgBtns[svgBtns.length - 1].click();
+              clickedRetryBtn = true;
+            }
+          } catch (_) {}
+        }
+        ['keydown', 'keypress', 'keyup'].forEach((evType) => {
+          activeComposer.dispatchEvent(new KeyboardEvent(evType, {
+            key: 'Enter',
+            code: 'Enter',
+            keyCode: 13,
+            which: 13,
+            bubbles: true,
+            cancelable: true,
+          }));
+        });
+      } catch (_) {}
+    }
     const isAsyncAgent = Boolean(adapter.asyncAgent);
     const netState = window.__maamNet;
     const apiPats = Array.isArray(adapter.chatApiPatterns)
@@ -12657,6 +12723,48 @@ impl SessionManager {
       skill_lines
     };
 
+    let my_alias = Self::resolve_member_alias_locked(&locked, member_key)
+      .unwrap_or_else(|| member_key.uuid.chars().take(6).collect());
+    let group_member_names = member_pairs
+      .iter()
+      .map(|(k, alias)| {
+        let role_opt = group
+          .member_roles
+          .iter()
+          .find(|r| &r.member == k)
+          .map(|r| r.role.trim())
+          .filter(|r| !r.is_empty());
+        if let Some(r) = role_opt {
+          format!("{alias} ({r})")
+        } else {
+          alias.clone()
+        }
+      })
+      .collect::<Vec<_>>()
+      .join(", ");
+    let sender_label = if stage_clean.is_some() && hop_depth > 0 {
+      "Anggota Grup (terusan diskusi)"
+    } else {
+      "User"
+    };
+    let group_info_block = if is_hark {
+      format!(
+        "[Info Grup]\nGrup: {} | Kamu: {} | Pengirim pesan ini: {}",
+        group.name.trim(),
+        my_alias,
+        sender_label
+      )
+    } else {
+      format!(
+        "[Info Grup]\nGrup: {} | Kamu: {} | Pengirim pesan ini: {}\nAnggota grup ({}): {}",
+        group.name.trim(),
+        my_alias,
+        sender_label,
+        member_pairs.len(),
+        group_member_names
+      )
+    };
+
     let is_webview_parallel = !member_key.provider_id.is_external()
       && group.workflow_mode == GroupWorkflowMode::Parallel
       && stage_clean.is_none();
@@ -12664,6 +12772,7 @@ impl SessionManager {
     if is_webview_parallel {
       let mut sys_sections: Vec<String> = Vec::new();
       if needs_full_sync {
+        sys_sections.push(group_info_block.clone());
         if let Some(role) = my_role {
           sys_sections.push(format!("请侧重从「{role}」视角回答。"));
         }
@@ -12747,6 +12856,7 @@ impl SessionManager {
 
     let mut sys_sections: Vec<String> = Vec::new();
     if needs_full_sync {
+      sys_sections.push(group_info_block.clone());
       if let Some(role) = my_role {
         sys_sections.push(format!(
           "[回答视角偏好]\n请重点从「{role}」视角进行分析与解答。"
